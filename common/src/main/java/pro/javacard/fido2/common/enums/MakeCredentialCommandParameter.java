@@ -14,7 +14,8 @@ public enum MakeCredentialCommandParameter {
     pinAuth(8),
     pinProtocol(9),
 
-    enterpriseAttestation(0x0A); // 2.1
+    enterpriseAttestation(0x0A), // 2.1
+    attestationFormatsPreference(0x0B); // 2.2
     private final byte v;
 
     MakeCredentialCommandParameter(int v) {

@@ -33,7 +33,9 @@ public enum GetInfoResponseParameter {
     transportsForReset(0x1A),
     pinComplexityPolicy(0x1B),
     pinComplexityPolicyURL(0x1C),
-    maxPINLength(0x1D);
+    maxPINLength(0x1D),
+    encCredStoreState(0x1E), // 2.3
+    authenticatorConfigCommands(0x1F); // 2.3
     private final byte v;
 
     GetInfoResponseParameter(int v) {

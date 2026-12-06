@@ -8,7 +8,10 @@ public enum GetAssertionResponseParameter {
     authData(2),
     signature(3),
     publicKeyCredentialUserEntity(4),
-    numberOfCredentials(5);
+    numberOfCredentials(5),
+    userSelected(6), // 2.1
+    largeBlobKey(7), // 2.1
+    unsignedExtensionOutputs(8); // 2.2
     private final byte v;
 
     GetAssertionResponseParameter(int v) {

@@ -15,7 +15,8 @@ public enum CredentialManagementPreResponseParameter {
     totalCredentials(9),
     credProtect(0x0A),
 
-    largeBlobKey(0x0B);
+    largeBlobKey(0x0B),
+    thirdPartyPayment(0x0C); // 2.2
 
     public final byte v;
 

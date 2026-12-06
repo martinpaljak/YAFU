@@ -8,7 +8,8 @@ public enum MakeCredentialResponseParameter {
     authData(2),
     attStmt(3),
     epAtt(4), // 2.1
-    largeBlobKey(5); // 2.1
+    largeBlobKey(5), // 2.1
+    unsignedExtensionOutputs(6); // 2.2
     private final byte v;
 
     MakeCredentialResponseParameter(int v) {
