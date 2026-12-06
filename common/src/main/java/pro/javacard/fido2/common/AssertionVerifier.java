@@ -7,8 +7,6 @@ import org.slf4j.LoggerFactory;
 import java.security.GeneralSecurityException;
 import java.security.PublicKey;
 import java.security.Signature;
-import java.security.interfaces.ECPublicKey;
-import java.security.interfaces.EdECPublicKey;
 
 public class AssertionVerifier {
     private static final Logger logger = LoggerFactory.getLogger(AssertionVerifier.class);
@@ -16,12 +14,7 @@ public class AssertionVerifier {
     public static boolean verify(AuthenticatorData authenticatorData, byte[] clientDataHash, byte[] signature, PublicKey publicKey) {
         logger.debug("Signature: " + Hex.toHexString(signature));
         try {
-            final Signature verifier;
-            if (publicKey instanceof EdECPublicKey) {
-                verifier = Signature.getInstance("Ed25519");
-            } else {
-                verifier = Signature.getInstance("SHA256withECDSA");
-            }
+            final Signature verifier = COSE.Algorithm.of(publicKey).verifier();
             // Verify assertion, if pubkey given
             verifier.initVerify(publicKey);
             verifier.update(authenticatorData.getBytes());

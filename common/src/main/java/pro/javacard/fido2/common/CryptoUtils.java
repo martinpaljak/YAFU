@@ -9,6 +9,11 @@ import java.io.IOException;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.security.*;
+import java.security.interfaces.ECPublicKey;
+import java.security.spec.ECGenParameterSpec;
+import java.security.spec.ECParameterSpec;
+import java.security.spec.ECPoint;
+import java.security.spec.ECPublicKeySpec;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -64,13 +69,7 @@ public class CryptoUtils {
 
 
     public static PublicKey bytes2pubkey(byte[] bytes) {
-        if (bytes.length == 32) {
-            return Ed25519.bytes2pubkey(bytes);
-        } else if (bytes.length == 65) {
-            return P256.uncompressed2pubkey(bytes);
-        } else {
-            throw new IllegalArgumentException("Unknown key: " + Hex.toHexString(bytes));
-        }
+        return COSEPublicKey.bytes2pubkey(bytes);
     }
 
     // Right-align byte array to the specified size, padding with 0 from left if needed,
@@ -83,6 +82,30 @@ public class CryptoUtils {
             System.arraycopy(bytes, bytes.length - len, nv, 0, len);
         }
         return nv;
+    }
+
+    // Uncompressed SEC1 point of an EC public key on a prime curve
+    public static byte[] pubkey2uncompressed(ECPublicKey pubkey) {
+        int len = (pubkey.getParams().getCurve().getField().getFieldSize() + 7) / 8;
+        byte[] x = positive(pubkey.getW().getAffineX().toByteArray());
+        byte[] y = positive(pubkey.getW().getAffineY().toByteArray());
+        return concatenate(new byte[]{0x04}, leftpad(x, len), leftpad(y, len));
+    }
+
+    // Reverse of pubkey2uncompressed
+    public static ECPublicKey uncompressed2pubkey(COSE.Curve curve, byte[] pubkey) {
+        return xy2pub(curve, Arrays.copyOfRange(pubkey, 1, 1 + curve.len), Arrays.copyOfRange(pubkey, 1 + curve.len, pubkey.length));
+    }
+
+    public static ECPublicKey xy2pub(COSE.Curve curve, byte[] x, byte[] y) {
+        try {
+            AlgorithmParameters params = AlgorithmParameters.getInstance("EC");
+            params.init(new ECGenParameterSpec(curve.jca));
+            ECPoint w = new ECPoint(new BigInteger(1, x), new BigInteger(1, y));
+            return (ECPublicKey) KeyFactory.getInstance("EC").generatePublic(new ECPublicKeySpec(w, params.getParameterSpec(ECParameterSpec.class)));
+        } catch (GeneralSecurityException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     public static List<byte[]> splitArray(byte[] array, int blockSize) {

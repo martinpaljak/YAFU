@@ -5,6 +5,7 @@ import com.sun.jna.Native;
 import com.sun.jna.Platform;
 import com.sun.jna.win32.StdCallLibrary;
 import joptsimple.*;
+import pro.javacard.fido2.common.COSE;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -67,6 +68,16 @@ abstract class CommandLineInterface {
 
     protected static OptionSpec<Void> OPT_P256 = parser.acceptsAll(Arrays.asList("p256"), "Use P-256 keys");
     protected static OptionSpec<Void> OPT_ED25519 = parser.acceptsAll(Arrays.asList("ed25519"), "Use Ed25519 keys");
+    protected static OptionSpec<Void> OPT_P384 = parser.acceptsAll(Arrays.asList("p384"), "Use P-384 keys");
+
+    // Credential algorithm, P-256 unless asked otherwise
+    static COSE.Algorithm algorithm(OptionSet options) {
+        if (options.has(OPT_ED25519))
+            return COSE.Algorithm.EdDSA;
+        if (options.has(OPT_P384))
+            return COSE.Algorithm.ES384;
+        return COSE.Algorithm.ES256;
+    }
 
     protected static <V> Optional<V> optional(OptionSet args, OptionSpec<V> v) {
         return args.hasArgument(v) ? Optional.ofNullable(args.valueOf(v)) : Optional.empty();

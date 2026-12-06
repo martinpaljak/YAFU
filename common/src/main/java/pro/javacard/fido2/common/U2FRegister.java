@@ -28,7 +28,7 @@ public class U2FRegister {
             throw new IllegalArgumentException("uv is not supported");
         if (command.extensions.size() > 0)
             throw new IllegalArgumentException("extensions are not supported");
-        if (!command.algorithms.contains(COSEPublicKey.P256))
+        if (!command.algorithms.contains(COSE.Algorithm.ES256.v))
             throw new IllegalArgumentException("U2F supports only P256");
     }
 

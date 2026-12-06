@@ -19,20 +19,26 @@ import java.security.interfaces.ECPublicKey;
 public class AttestationVerifier {
     private static final Logger logger = LoggerFactory.getLogger(AttestationVerifier.class);
 
-    static boolean valid(byte[] signature, byte[] dtbs, X509Certificate signer) throws GeneralSecurityException {
-        return valid(signature, dtbs, signer.getPublicKey());
+    static boolean valid(COSE.Algorithm alg, byte[] signature, byte[] dtbs, X509Certificate signer) throws GeneralSecurityException {
+        return valid(alg, signature, dtbs, signer.getPublicKey());
     }
 
-    static boolean valid(byte[] signature, byte[] dtbs, PublicKey signer) throws GeneralSecurityException {
+    static boolean valid(COSE.Algorithm alg, byte[] signature, byte[] dtbs, PublicKey signer) throws GeneralSecurityException {
         logger.debug("Signature: {}", Hex.toHexString(signature));
-        Signature ecdsa_p256 = Signature.getInstance("SHA256withECDSA");
-        ecdsa_p256.initVerify(signer);
-        ecdsa_p256.update(dtbs);
-        if (!ecdsa_p256.verify(signature)) {
+        Signature verifier = alg.verifier();
+        verifier.initVerify(signer);
+        verifier.update(dtbs);
+        if (!verifier.verify(signature)) {
             throw new GeneralSecurityException("Attestation verification failed");
         }
         logger.info("Attestation signature verified");
         return true;
+    }
+
+    // Signature algorithm of a packed attestation statement
+    static COSE.Algorithm algorithm(ObjectNode registration) throws GeneralSecurityException {
+        int id = registration.get("attStmt").get("alg").asInt();
+        return COSE.Algorithm.valueOf(id).orElseThrow(() -> new GeneralSecurityException("Unknown attestation algorithm: " + id));
     }
 
     public static void dumpAttestation(MakeCredentialCommand command, ObjectNode registration) {
@@ -44,7 +50,8 @@ public class AttestationVerifier {
                 logger.info("Attestation: " + cert.getSubjectX500Principal() + " by " + cert.getIssuerX500Principal());
                 byte[] signature = registration.get("attStmt").get("sig").binaryValue();
                 byte[] dtbs = attestation_dtbs(command, registration);
-                valid(signature, dtbs, cert);
+                // U2F is always P-256
+                valid(COSE.Algorithm.ES256, signature, dtbs, cert);
             } else if (registration.get("fmt").asString().equals("packed")) {
                 if (registration.get("attStmt").has("x5c")) {
                     byte[] x509 = registration.get("attStmt").get("x5c").get(0).binaryValue();
@@ -53,13 +60,13 @@ public class AttestationVerifier {
                     logger.info("Attestation: " + cert.getSubjectX500Principal() + " by " + cert.getIssuerX500Principal());
                     byte[] signature = registration.get("attStmt").get("sig").binaryValue();
                     byte[] dtbs = attestation_dtbs(command, registration);
-                    valid(signature, dtbs, cert);
+                    valid(algorithm(registration), signature, dtbs, cert);
                 } else {
                     logger.info("self-attestation");
                     byte[] signature = registration.get("attStmt").get("sig").binaryValue();
                     byte[] dtbs = attestation_dtbs(command, registration);
                     AuthenticatorData authenticatorData = AuthenticatorData.fromBytes(registration.get("authData").binaryValue());
-                    valid(signature, dtbs, authenticatorData.getAttestation().getPublicKey());
+                    valid(algorithm(registration), signature, dtbs, authenticatorData.getAttestation().getPublicKey());
                 }
             }
         } catch (IOException | GeneralSecurityException e) {

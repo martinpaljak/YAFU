@@ -80,19 +80,18 @@ public class AttestationData {
         result.put("aaguid", getAAGUID().toString());
         result.put("credentialID", credentialID);
         ObjectNode pubkey = JsonNodeFactory.instance.objectNode();
+        COSE.Algorithm alg = COSE.Algorithm.of(publicKey);
         if (publicKey instanceof EdECPublicKey) {
-            // "okp" type 1:1 Algo 3: -8 EdDSA, curve -1: 6 Ed25519
             EdECPublicKey ecpub = (EdECPublicKey) publicKey;
-            pubkey.put("crv", "Ed25519");
+            pubkey.put("crv", alg.crv.title);
             pubkey.put("kty", "OKP");
             pubkey.put("x", CryptoUtils.reverse(CryptoUtils.positive(ecpub.getPoint().getY().toByteArray())));
         } else if (publicKey instanceof ECPublicKey) {
-            // 1:2 xy type,
             ECPublicKey ecpub = (ECPublicKey) publicKey;
-            pubkey.put("crv", "P-256");
+            pubkey.put("crv", alg.crv.title);
             pubkey.put("kty", "EC");
-            pubkey.put("x", CryptoUtils.positive(ecpub.getW().getAffineX().toByteArray()));
-            pubkey.put("y", CryptoUtils.positive(ecpub.getW().getAffineY().toByteArray()));
+            pubkey.put("x", CryptoUtils.leftpad(CryptoUtils.positive(ecpub.getW().getAffineX().toByteArray()), alg.crv.len));
+            pubkey.put("y", CryptoUtils.leftpad(CryptoUtils.positive(ecpub.getW().getAffineY().toByteArray()), alg.crv.len));
         } else {
             throw new IllegalArgumentException("Unknown public key: " + publicKey);
         }
