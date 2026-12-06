@@ -2,6 +2,8 @@ package pro.javacard.fido2.cli;
 
 import pro.javacard.fido2.common.enums.CTAP2Command;
 import pro.javacard.fido2.common.enums.GetAssertionResponseParameter;
+import pro.javacard.fido2.common.enums.GetInfoResponseParameter;
+import pro.javacard.fido2.common.enums.MakeCredentialResponseParameter;
 import apdu4j.core.ResponseAPDU;
 import tools.jackson.core.json.JsonReadFeature;
 import tools.jackson.databind.JsonNode;
@@ -281,11 +283,11 @@ public final class FIDOTool extends CommandLineInterface {
                 // Always fetch device info
                 if (metadata.getTransportVersions().contains(CTAPVersion.FIDO_2_0)) {
                     byte[] cmd = ctap2command(CTAP2Command.authenticatorGetInfo, new byte[0]);
-                    ObjectNode response = ctap2(cmd, transport);
-                    info = AuthenticatorInfo.of(response);
+                    byte[] response = ctap2body(cmd, transport, options.has(OPT_GET_INFO));
+                    info = AuthenticatorInfo.of(cbor2object(CTAP2Command.authenticatorGetInfo, response));
                     // But only show it when explicitly asked
                     if (options.has(OPT_GET_INFO)) {
-                        System.out.println(pretty(hexify(response)));
+                        System.out.println(CBORDiag.diag(response, GetInfoResponseParameter::valueOf));
                     }
                 }
 
@@ -410,24 +412,24 @@ public final class FIDOTool extends CommandLineInterface {
                             makeCredentialCommand.withAlgorithm(COSEPublicKey.P256);
                     }
 
-                    final ObjectNode resp;
+                    final byte[] cbor;
 
                     if (useU2F(transport, options)) {
                         // Send to device a mapped version
                         byte[] command = U2FRegister.toRegisterCommand(makeCredentialCommand);
                         byte[] u2f = U2FProtocolHelpers.presenceOrTimeout(transport, command, TIMEOUT, new CLICallbacks());
                         u2f = U2FProtocolHelpers.checkSuccess(u2f);
-                        byte[] cbor = U2FRegister.toCBOR(makeCredentialCommand, u2f);
-                        resp = CTAP2ProtocolHelpers.cbor2object(CTAP2Command.authenticatorMakeCredential, cbor);
+                        cbor = U2FRegister.toCBOR(makeCredentialCommand, u2f);
                     } else {
                         // Construct command
                         byte[] cmd = makeCredentialCommand.build();
 
                         // Send to device
-                        resp = CTAP2ProtocolHelpers.ctap2(cmd, transport);
+                        cbor = CTAP2ProtocolHelpers.ctap2body(cmd, transport, true);
                     }
+                    final ObjectNode resp = CTAP2ProtocolHelpers.cbor2object(CTAP2Command.authenticatorMakeCredential, cbor);
 
-                    System.out.println("Registration: \n" + pretty(hexify(resp)));
+                    System.out.println("Registration: \n" + CBORDiag.diag(cbor, MakeCredentialResponseParameter::valueOf));
 
                     AuthenticatorData authenticatorData = AuthenticatorData.fromBytes(resp.get("authData").binaryValue());
 
@@ -563,12 +565,12 @@ public final class FIDOTool extends CommandLineInterface {
 
 
     static ObjectNode vendor_cbor(ObjectNode msg, CTAP2Transport transport) throws IOException {
-        System.out.println("CBOR >>>\n" + mapper.writerWithDefaultPrettyPrinter().writeValueAsString(hexify(msg)));
         byte[] payload = cborMapper.writeValueAsBytes(msg);
+        System.out.println("CBOR >>>\n" + CBORDiag.diag(payload));
 
-        ObjectNode resp = ctap2(ctap2command(CTAP2Command.vendorCBOR, payload), transport);
-        System.out.println("CBOR <<<\n" + mapper.writerWithDefaultPrettyPrinter().writeValueAsString(hexify(resp)));
-        return resp;
+        byte[] resp = ctap2body(ctap2command(CTAP2Command.vendorCBOR, payload), transport);
+        System.out.println("CBOR <<<\n" + CBORDiag.diag(resp));
+        return cbor2object(CTAP2Command.vendorCBOR, resp);
     }
 
     static String getPIN(OptionSet options) {

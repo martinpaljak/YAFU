@@ -102,11 +102,6 @@ public class CTAP2ProtocolHelpers {
         return ctap2command(command, cborMapper.writeValueAsBytes(payload));
     }
 
-    public static <V extends Enum> ObjectNode printifyObject(Function<Byte, Optional<V>> table, ObjectNode obj) {
-        return (ObjectNode) CTAP2ProtocolHelpers.hexify(translateKeys(table, obj));
-    }
-
-
     public static <V extends Enum> ObjectNode translateKeys(Function<Byte, Optional<V>> table, ObjectNode obj) {
         ObjectNode fresh = JsonNodeFactory.instance.objectNode();
         obj.propertyNames().forEach(fn -> {
@@ -138,79 +133,74 @@ public class CTAP2ProtocolHelpers {
 
     // Send a command and translate returned structure into string keys. Throws on all errors
     public static ObjectNode ctap2(byte[] cmd, CTAP2Transport transport) {
-
         CTAP2Command command = CTAP2Command.valueOf(cmd[0]).orElseThrow();
+        return cbor2object(command, ctap2body(cmd, transport));
+    }
 
-        byte[] respopnse = ctap2raw(cmd, transport);
+    // Send a command and return the CBOR body of the response. Throws on all errors
+    public static byte[] ctap2body(byte[] cmd, CTAP2Transport transport) {
+        return ctap2body(cmd, transport, false);
+    }
+
+    // Same, logging the response in wire form if the caller prints it named anyway
+    public static byte[] ctap2body(byte[] cmd, CTAP2Transport transport, boolean wire) {
+        byte[] respopnse = ctap2raw(cmd, transport, wire);
 
         if (status(respopnse) != CTAP1_ERR_SUCCESS)
             throw new CTAPProtocolError("Command returned error: " + status(respopnse));
 
-        return cbor2object(command, Arrays.copyOfRange(respopnse, 1, respopnse.length));
+        return Arrays.copyOfRange(respopnse, 1, respopnse.length);
+    }
 
+    // Names of the top-level keys of a command
+    static Function<Byte, Optional<? extends Enum<?>>> requestNames(CTAP2Command command) {
+        return switch (command) {
+            case authenticatorMakeCredential -> MakeCredentialCommandParameter::valueOf;
+            case authenticatorGetAssertion -> GetAssertionCommandParameter::valueOf;
+            case authenticatorClientPIN -> ClientPINCommandParameter::valueOf;
+            case authenticatorCredentialManagementPre -> CredentialManagementPreCommandParameter::valueOf;
+            default -> CBORDiag.NO_NAMES;
+        };
+    }
+
+    // Names of the top-level keys of a response
+    static Function<Byte, Optional<? extends Enum<?>>> responseNames(CTAP2Command command) {
+        return switch (command) {
+            case authenticatorGetInfo -> GetInfoResponseParameter::valueOf;
+            case authenticatorMakeCredential -> MakeCredentialResponseParameter::valueOf;
+            case authenticatorGetAssertion -> GetAssertionResponseParameter::valueOf;
+            case authenticatorClientPIN -> ClientPINResponseParameter::valueOf;
+            case authenticatorCredentialManagementPre -> CredentialManagementPreResponseParameter::valueOf;
+            default -> CBORDiag.NO_NAMES;
+        };
+    }
+
+    // Response key names for the log; none for wire form
+    static Function<Byte, Optional<? extends Enum<?>>> logNames(CTAP2Command command, boolean wire) {
+        return wire ? CBORDiag.NO_NAMES : responseNames(command);
     }
 
     // Nice logger for CTAP2 commands and responses
     public static byte[] ctap2raw(byte[] cmd, CTAP2Transport transport) {
+        return ctap2raw(cmd, transport, false);
+    }
+
+    // Same, with the response body logged in wire form if wire is set
+    public static byte[] ctap2raw(byte[] cmd, CTAP2Transport transport, boolean wire) {
         try {
             CTAP2Command command = CTAP2Command.valueOf(cmd[0]).orElseThrow(() -> new IllegalArgumentException("Unknown command " + cmd[0]));
 
             if (protocolDebug != null)
                 protocolDebug.println(">> " + command.name());
-            if (cmd.length > 1 && protocolDebug != null) {
-                // Translate integers to names
-                byte[] cbor = Arrays.copyOfRange(cmd, 1, cmd.length);
-                ObjectNode stringifiedCommand;
-                ObjectNode parsedCommand = (ObjectNode) cborMapper.readTree(cbor);
-
-                switch (command) {
-                    case authenticatorMakeCredential:
-                        stringifiedCommand = printifyObject(MakeCredentialCommandParameter::valueOf, parsedCommand);
-                        break;
-                    case authenticatorGetAssertion:
-                        stringifiedCommand = printifyObject(GetAssertionCommandParameter::valueOf, parsedCommand);
-                        break;
-                    case authenticatorClientPIN:
-                        stringifiedCommand = printifyObject(ClientPINCommandParameter::valueOf, parsedCommand);
-                        break;
-                    case authenticatorCredentialManagementPre:
-                        stringifiedCommand = printifyObject(CredentialManagementPreCommandParameter::valueOf, parsedCommand);
-                        break;
-                    default:
-                        stringifiedCommand = (ObjectNode) hexify(parsedCommand);
-                }
-                ObjectNode cborNode = (ObjectNode) hexify(cborMapper.readTree(cbor));
-                protocolDebug.println(pretty.writeValueAsString(stringifiedCommand));
-            }
+            if (cmd.length > 1 && protocolDebug != null)
+                protocolDebug.println(CBORDiag.diag(Arrays.copyOfRange(cmd, 1, cmd.length), requestNames(command)));
             byte[] response = transport.transmitCBOR(cmd);
             CTAP2Error err = valueOf(response[0]).orElseThrow(() -> new CTAPProtocolError("Unknown status " + response[0]));
             if (protocolDebug != null)
                 protocolDebug.println("<< " + err.name());
             byte[] cbor = Arrays.copyOfRange(response, 1, response.length);
-            if (err == CTAP1_ERR_SUCCESS && cbor.length > 0 && protocolDebug != null) {
-                ObjectNode cborRespopnse = (ObjectNode) cborMapper.readTree(cbor);
-                ObjectNode stringifiedResponse;
-                switch (command) {
-                    case authenticatorGetInfo:
-                        stringifiedResponse = printifyObject(GetInfoResponseParameter::valueOf, cborRespopnse);
-                        break;
-                    case authenticatorMakeCredential:
-                        stringifiedResponse = printifyObject(MakeCredentialResponseParameter::valueOf, cborRespopnse);
-                        break;
-                    case authenticatorGetAssertion:
-                        stringifiedResponse = printifyObject(GetAssertionResponseParameter::valueOf, cborRespopnse);
-                        break;
-                    case authenticatorClientPIN:
-                        stringifiedResponse = printifyObject(ClientPINResponseParameter::valueOf, cborRespopnse);
-                        break;
-                    case authenticatorCredentialManagementPre:
-                        stringifiedResponse = printifyObject(CredentialManagementPreResponseParameter::valueOf, cborRespopnse);
-                        break;
-                    default:
-                        stringifiedResponse = (ObjectNode) hexify(cborRespopnse);
-                }
-                protocolDebug.println(pretty.writeValueAsString(stringifiedResponse));
-            }
+            if (err == CTAP1_ERR_SUCCESS && cbor.length > 0 && protocolDebug != null)
+                protocolDebug.println(CBORDiag.diag(cbor, logNames(command, wire)));
             return response;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
