@@ -180,7 +180,7 @@ public class USBTransport implements CTAP2Transport {
             logger.warn("U2FHID protocol version is not 2: {}", u2fhidversion);
         }
         hasWink = (capabilities & CAPABILITY_WINK) == CAPABILITY_WINK;
-        metadata = new DefaultTransportMetadata(version, device.getProduct(), capabilities);
+        metadata = new DefaultTransportMetadata(Byte.toUnsignedInt(u2fhidversion), version, device.getProduct(), capabilities);
         logger.debug("INIT response: {}", metadata);
 
         // returns 4 byte channel ID.

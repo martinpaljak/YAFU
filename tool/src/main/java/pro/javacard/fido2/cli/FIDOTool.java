@@ -206,8 +206,7 @@ public final class FIDOTool extends CommandLineInterface {
                     for (HidDevice device : devices) {
                         // List is filtered for valid devices, we can probe for more information
                         USBTransport probe = USBTransport.getInstance(device, handler);
-                        String transports = probe.getMetadata().getTransportVersions().stream().map(CTAPVersion::toString).collect(Collectors.joining(", "));
-                        System.out.printf("- %s%s (v%s by %s, supporting %s)%n", Platform.isLinux() ? device.getPath() + " " : "", device.getProduct(), probe.getMetadata().getDeviceVersion(), device.getManufacturer(), transports);
+                        System.out.printf("- %s%s by %s%n", Platform.isLinux() ? device.getPath() + " " : "", probe.getMetadata(), device.getManufacturer());
                     }
                     chosenOne = null; // compiler sugar
                     exitWith(0);
@@ -270,13 +269,12 @@ public final class FIDOTool extends CommandLineInterface {
                 TransportMetadata metadata = transport.getMetadata();
 
                 if (options.has(OPT_GET_INFO) || requiresPIN(options)) {
-                    if (options.has(OPT_GET_INFO) && metadata.getTransportVersions().contains(CTAPVersion.U2F_V2)) {
+                    if (options.has(OPT_GET_INFO)) {
                         //byte[] GET_VERSION = Hex.decode("00030000000000");
                         //byte[] response = transport.transmitCTAP1(GET_VERSION);
                         //ResponseAPDU resp = new ResponseAPDU(response);
                         //System.out.println("GET_VERSION: " + new String(resp.getData(), StandardCharsets.UTF_8));
-                        String versions = metadata.getTransportVersions().stream().map(CTAPVersion::toString).collect(Collectors.joining(", "));
-                        System.out.printf("%s (v%s, %s)%n", metadata.getDeviceName(), metadata.getDeviceVersion(), versions);
+                        System.out.println(metadata);
                     }
 
                 }

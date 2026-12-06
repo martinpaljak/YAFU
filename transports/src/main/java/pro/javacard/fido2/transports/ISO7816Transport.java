@@ -134,7 +134,7 @@ public abstract class ISO7816Transport implements CTAP2Transport {
                 logger.info("authenticatorGetInfo refused with 0x{}, assuming U2F only", String.format("%04X", sw.sw));
             }
             logger.info("Found device with support for {}", versions);
-            return new DefaultTransportMetadata("1.0.0", getDeviceName(), versions);
+            return new DefaultTransportMetadata(getDeviceName(), selected, versions);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
