@@ -12,7 +12,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 abstract class CommandLineInterface {
-    static final String VERSION = "0.1";
+    static final String VERSION = Optional.ofNullable(CommandLineInterface.class.getPackage().getImplementationVersion()).orElse("development");
+    static final String URL = "https://github.com/martinpaljak/YAFU/wiki/YAFU-command-line-utility";
     protected static OptionParser parser = new OptionParser();
 
     // Generic options
@@ -81,7 +82,7 @@ abstract class CommandLineInterface {
         } catch (OptionException e) {
             parser.printHelpOn(System.err);
             System.err.println();
-            System.err.println("More information: https://github.com/martinpaljak/FIDO2");
+            System.err.println("More information: " + URL);
             System.err.println();
             if (e.getCause() != null) {
                 System.err.println(e.getMessage() + ": " + e.getCause().getMessage());
@@ -95,14 +96,14 @@ abstract class CommandLineInterface {
         if (args.nonOptionArguments().size() > 0) {
             System.err.println();
             System.err.println("Invalid non-option arguments: " + args.nonOptionArguments().stream().map(Object::toString).collect(Collectors.joining(" ")));
-            System.err.println("Try " + argv[0] + " --help");
+            System.err.println("Try yafu --help");
             exitWith(1);
         }
 
         if (args.has(OPT_HELP) || args.specs().size() == 0) {
             parser.printHelpOn(System.out);
             System.err.println();
-            System.err.println("More information: https://github.com/martinpaljak/FIDO2");
+            System.err.println("More information: " + URL);
 
             if (Platform.isWindows()) {
                 System.out.println();

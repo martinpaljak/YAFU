@@ -112,7 +112,7 @@ public final class FIDOTool extends CommandLineInterface {
 
 
             if (options.has(OPT_VERBOSE) || options.has(OPT_VERSION)) {
-                System.out.println("# fido utility v" + VERSION);
+                System.out.println("# yafu " + VERSION);
                 if (options.has(OPT_VERBOSE)) {
                     System.out.printf("# Running on %s %s %s", System.getProperty("os.name"), System.getProperty("os.version"), System.getProperty("os.arch"));
                     System.out.printf(", Java %s by %s%n", System.getProperty("java.version"), System.getProperty("java.vendor"));
@@ -122,7 +122,7 @@ public final class FIDOTool extends CommandLineInterface {
                         System.out.println("# " + String.join(" ", env));
                     // Wrap parameters with spaces
                     List<String> argv = Arrays.stream(args).map(e -> e.contains(" ") ? String.format("'%s'", e) : e).collect(Collectors.toList());
-                    System.out.println("# fido " + String.join(" ", argv));
+                    System.out.println("# yafu " + String.join(" ", argv));
                 }
             }
 
