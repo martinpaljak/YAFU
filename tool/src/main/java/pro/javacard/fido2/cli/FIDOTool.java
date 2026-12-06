@@ -513,7 +513,7 @@ public final class FIDOTool extends CommandLineInterface {
                         byte[] command = U2FAuthenticate.toAuthenticateCommand(getAssertionCommand);
                         byte[] u2f = U2FProtocolHelpers.presenceOrTimeout(transport, command, TIMEOUT, new CLICallbacks());
                         ResponseAPDU response = new ResponseAPDU(u2f);
-                        if (response.getSW() == 0x6A80) {
+                        if (response.getSW() == ISO7816.SW_WRONG_DATA) {
                             System.err.println("Invalid credentialID!");
                             exitWith(3);
                         }

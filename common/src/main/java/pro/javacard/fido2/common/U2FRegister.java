@@ -1,5 +1,8 @@
 package pro.javacard.fido2.common;
 
+import pro.javacard.fido2.common.enums.MakeCredentialResponseParameter;
+import static pro.javacard.fido2.common.ISO7816.*;
+
 import apdu4j.core.CommandAPDU;
 import tools.jackson.dataformat.cbor.CBORGenerator;
 import org.bouncycastle.asn1.ASN1InputStream;
@@ -32,7 +35,7 @@ public class U2FRegister {
     public static byte[] toCBOR(MakeCredentialCommand command, byte[] response) throws IOException {
 
         int offset = 0;
-        if (response[offset++] != 0x05)
+        if (response[offset++] != U2F_REGISTER_RESERVED)
             throw new IllegalArgumentException("response[0] is not 0x05");
         // pubkey
         byte[] pubkey = Arrays.copyOfRange(response, offset, offset + 65);
@@ -71,7 +74,7 @@ public class U2FRegister {
 
         ByteArrayOutputStream authenticatorData = new ByteArrayOutputStream();
         authenticatorData.write(PINProtocols.sha256(command.origin.getBytes(StandardCharsets.UTF_8)));
-        authenticatorData.write(0x41); // AT + UP
+        authenticatorData.write(AuthenticatorData.Flag.AT.mask | AuthenticatorData.Flag.UP.mask);
         authenticatorData.write(new byte[4]); // counter: zero
         authenticatorData.write(attestedCredData.toByteArray()); // attestation data
 
@@ -82,13 +85,13 @@ public class U2FRegister {
         CBORGenerator generator = (CBORGenerator) CTAP2ProtocolHelpers.cborMapper.createGenerator(result);
         generator.writeStartObject(null, 3);
 
-        generator.writePropertyId(1);
+        generator.writePropertyId(MakeCredentialResponseParameter.fmt.value());
         generator.writeString("fido-u2f");
 
-        generator.writePropertyId(2);
+        generator.writePropertyId(MakeCredentialResponseParameter.authData.value());
         generator.writeBinary(authenticatorData.toByteArray());
 
-        generator.writePropertyId(3);
+        generator.writePropertyId(MakeCredentialResponseParameter.attStmt.value());
         generator.writeStartObject(null, 2);
         generator.writeName("sig");
         generator.writeBinary(signature);
@@ -111,6 +114,6 @@ public class U2FRegister {
         // Do mapping
         byte[] payload = CryptoUtils.concatenate(command.clientDataHash, appid);
         // Needs to be extended length, thus 65536
-        return new CommandAPDU(0x00, 0x01, 0x00, 0x00, payload, 65536).getBytes();
+        return new CommandAPDU(CLA_ISO, INS_U2F_REGISTER, NONE, NONE, payload, LE_EXTENDED).getBytes();
     }
 }

@@ -49,11 +49,11 @@ public class ClientPINCommand {
     }
 
     public static ClientPINCommand getRetriesV1() {
-        return new ClientPINCommand().withProtocol(1).withSubCommand(ClientPINCommandSubCommand.getReries.value());
+        return new ClientPINCommand().withProtocol(PINProtocols.V1).withSubCommand(ClientPINCommandSubCommand.getReries.value());
     }
 
     public static ClientPINCommand getKeyAgreementV1() {
-        return new ClientPINCommand().withProtocol(1).withSubCommand(ClientPINCommandSubCommand.getKeyAgreement.value());
+        return new ClientPINCommand().withProtocol(PINProtocols.V1).withSubCommand(ClientPINCommandSubCommand.getKeyAgreement.value());
     }
 
     public byte[] build() {
@@ -74,7 +74,7 @@ public class ClientPINCommand {
 
             cborGenerator.writeStartObject(null, numItems);
             cborGenerator.writePropertyId(ClientPINCommandParameter.pinProtocol.value());
-            cborGenerator.writeNumber(1);
+            cborGenerator.writeNumber(protocol);
             cborGenerator.writePropertyId(ClientPINCommandParameter.subCommand.value());
             cborGenerator.writeNumber(subCommand);
             if (keyAgreementKey != null) {

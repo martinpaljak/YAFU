@@ -1,5 +1,8 @@
 package pro.javacard.fido2.common;
 
+import pro.javacard.fido2.common.enums.GetAssertionResponseParameter;
+import static pro.javacard.fido2.common.ISO7816.*;
+
 import apdu4j.core.CommandAPDU;
 import tools.jackson.dataformat.cbor.CBORGenerator;
 import org.bouncycastle.util.encoders.Hex;
@@ -40,13 +43,13 @@ public class U2FAuthenticate {
         bos.write(command.allowList.get(0));
 
         // FIXME: usb vs nfc differ. NFC is always 0x03, USB 0x07 -> 0x03
-        int p1 = command.options.getOrDefault("up", true) ? 0x03 : 0x08;
+        int p1 = command.options.getOrDefault("up", true) ? P1_U2F_ENFORCE_UP : P1_U2F_DONT_ENFORCE_UP;
 
         // Do mapping
         byte[] payload = bos.toByteArray();
 
         // Needs to be extended length, thus 65536
-        byte[] u2fcmd = new CommandAPDU(0x00, 0x02, p1, 0x00, payload, 65536).getBytes();
+        byte[] u2fcmd = new CommandAPDU(CLA_ISO, INS_U2F_AUTHENTICATE, p1, NONE, payload, LE_EXTENDED).getBytes();
         return u2fcmd;
     }
 
@@ -76,7 +79,7 @@ public class U2FAuthenticate {
         CBORGenerator generator = (CBORGenerator) CTAP2ProtocolHelpers.cborMapper.createGenerator(result);
         generator.writeStartObject(null, 3);
 
-        generator.writePropertyId(1);
+        generator.writePropertyId(GetAssertionResponseParameter.credential.value());
         generator.writeStartObject(null, 2);
         generator.writeName("type");
         generator.writeString("public-key");
@@ -84,10 +87,10 @@ public class U2FAuthenticate {
         generator.writeBinary(command.allowList.get(0));
         generator.writeEndObject();
 
-        generator.writePropertyId(2);
+        generator.writePropertyId(GetAssertionResponseParameter.authData.value());
         generator.writeBinary(authenticatorData.toByteArray());
 
-        generator.writePropertyId(3);
+        generator.writePropertyId(GetAssertionResponseParameter.signature.value());
         generator.writeBinary(signature);
 
         generator.writeEndObject();

@@ -1,5 +1,7 @@
 package pro.javacard.fido2.common;
 
+import static pro.javacard.fido2.common.ISO7816.*;
+
 import apdu4j.core.ResponseAPDU;
 
 import javax.security.auth.callback.Callback;
@@ -32,7 +34,7 @@ public class U2FProtocolHelpers {
         while (true) {
             byte[] response = transport.transmitCTAP1(command);
             ResponseAPDU responseAPDU = new ResponseAPDU(response);
-            if (responseAPDU.getSW() == 0x6985) {
+            if (responseAPDU.getSW() == SW_CONDITIONS_NOT_SATISFIED) {
                 if (wall.instant().isAfter(start.plus(timeoutInSeconds, ChronoUnit.SECONDS)))
                     throw new TimeoutException(String.format("Timeout (%d seconds) when waiting for user presence", timeoutInSeconds));
                 try {
@@ -49,7 +51,7 @@ public class U2FProtocolHelpers {
 
     public static byte[] checkSuccess(byte[] u2f) throws IOException {
         ResponseAPDU response = new ResponseAPDU(u2f);
-        if (response.getSW() != 0x9000) {
+        if (response.getSW() != SW_OK) {
             throw new IOException(String.format("U2F error: 0x%04X", response.getSW()));
         }
         return response.getData();

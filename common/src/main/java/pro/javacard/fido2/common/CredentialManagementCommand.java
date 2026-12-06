@@ -1,6 +1,9 @@
 package pro.javacard.fido2.common;
 
 import pro.javacard.fido2.common.enums.CTAP2Command;
+import pro.javacard.fido2.common.enums.CredentialManagementPreCommandParameter;
+import pro.javacard.fido2.common.enums.CredentialManagementSubCommand;
+import pro.javacard.fido2.common.enums.CredentialManagementSubCommandParameter;
 import tools.jackson.dataformat.cbor.CBORGenerator;
 
 import java.io.ByteArrayOutputStream;
@@ -59,28 +62,36 @@ public class CredentialManagementCommand {
         return this;
     }
 
+    static CredentialManagementCommand of(CredentialManagementSubCommand sub) {
+        return new CredentialManagementCommand().withSubCommand(sub.v);
+    }
+
     public static CredentialManagementCommand getCredsMetadata() {
-        return new CredentialManagementCommand().withSubCommand(0x01).withPinProtocol(1);
+        return of(CredentialManagementSubCommand.getCredsMetadata).withPinProtocol(PINProtocols.V1);
     }
 
     public static CredentialManagementCommand getRPs() {
-        return new CredentialManagementCommand().withSubCommand(0x02).withPinProtocol(1);
+        return of(CredentialManagementSubCommand.enumerateRPsBegin).withPinProtocol(PINProtocols.V1);
     }
 
     public static CredentialManagementCommand getNextRP() {
-        return new CredentialManagementCommand().withSubCommand(0x03);
+        return of(CredentialManagementSubCommand.enumerateRPsGetNextRP);
     }
 
     public static CredentialManagementCommand getCredentials(byte[] rpIdHash) {
-        return new CredentialManagementCommand().withSubCommand(0x04).withParamRpIdHash(rpIdHash).withPinProtocol(1);
+        return of(CredentialManagementSubCommand.enumerateCredentialsBegin)
+                .withParamRpIdHash(rpIdHash)
+                .withPinProtocol(PINProtocols.V1);
     }
 
     public static CredentialManagementCommand getNextCredential() {
-        return new CredentialManagementCommand().withSubCommand(0x05);
+        return of(CredentialManagementSubCommand.enumerateCredentialsGetNextCredential);
     }
 
     public static CredentialManagementCommand deleteCredential(byte[] credentialId) {
-        return new CredentialManagementCommand().withSubCommand(0x06).withParamCredentialId(credentialId).withPinProtocol(1);
+        return of(CredentialManagementSubCommand.deleteCredential)
+                .withParamCredentialId(credentialId)
+                .withPinProtocol(PINProtocols.V1);
     }
 
     public byte[] build() {
@@ -99,17 +110,17 @@ public class CredentialManagementCommand {
 
             cborGenerator.writeStartObject(null, numItems);
 
-            cborGenerator.writePropertyId(0x01); // subcomm
+            cborGenerator.writePropertyId(CredentialManagementPreCommandParameter.subCommand.v);
             cborGenerator.writeNumber(subCommand);
 
             if (rpidHash != null || credentialId != null) {
-                cborGenerator.writePropertyId(0x02); // params
+                cborGenerator.writePropertyId(CredentialManagementPreCommandParameter.subCommandParams.v);
                 cborGenerator.writeStartObject(null, 1);
                 if (rpidHash != null) {
-                    cborGenerator.writePropertyId(0x01); // params
+                    cborGenerator.writePropertyId(CredentialManagementSubCommandParameter.rpIDHash.v);
                     cborGenerator.writeBinary(rpidHash);
                 } else if (credentialId != null) {
-                    cborGenerator.writePropertyId(0x02); // params
+                    cborGenerator.writePropertyId(CredentialManagementSubCommandParameter.credentialID.v);
                     cborGenerator.writeStartObject(null, 2);
                     cborGenerator.writeName("type");
                     cborGenerator.writeString("public-key");
@@ -120,30 +131,22 @@ public class CredentialManagementCommand {
                 cborGenerator.writeEndObject();
             }
             if (pinProtocol != -1) {
-                cborGenerator.writePropertyId(0x03); // pin protocol
-                cborGenerator.writeNumber(1);
+                cborGenerator.writePropertyId(CredentialManagementPreCommandParameter.pinProtocol.v);
+                cborGenerator.writeNumber(pinProtocol);
             }
             if (pinToken != null && pinAuth == null) {
-                pinProtocol = 1; // FIXME - this is not really right
-                switch (subCommand) {
-                    case 0x01:
-                        pinAuth = left16(hmac_sha256(pinToken, new byte[]{0x01}));
-                        break;
-                    case 0x02:
-                        pinAuth = left16(hmac_sha256(pinToken, new byte[]{0x02}));
-                        break;
-                    case 0x04:
-                        pinAuth = left16(hmac_sha256(pinToken, CryptoUtils.concatenate(new byte[]{0x04}, getAuthParameter())));
-                        break;
-                    case 0x06:
-                        pinAuth = left16(hmac_sha256(pinToken, CryptoUtils.concatenate(new byte[]{0x06}, getAuthParameter())));
-                        break;
-                    default:
-                        throw new IllegalArgumentException("Invalid subCommand for pinAuth: " + subCommand);
-                }
+                pinProtocol = PINProtocols.V1; // FIXME - this is not really right
+                CredentialManagementSubCommand sub = CredentialManagementSubCommand.valueOf(subCommand)
+                        .orElseThrow(() -> new IllegalArgumentException("Invalid subCommand for pinAuth: " + subCommand));
+                pinAuth = switch (sub) {
+                    case getCredsMetadata, enumerateRPsBegin -> left16(hmac_sha256(pinToken, new byte[]{sub.v}));
+                    case enumerateCredentialsBegin, deleteCredential ->
+                            left16(hmac_sha256(pinToken, CryptoUtils.concatenate(new byte[]{sub.v}, getAuthParameter())));
+                    default -> throw new IllegalArgumentException("Invalid subCommand for pinAuth: " + subCommand);
+                };
             }
             if (pinAuth != null) {
-                cborGenerator.writePropertyId(0x04);
+                cborGenerator.writePropertyId(CredentialManagementPreCommandParameter.pinAuth.v);
                 cborGenerator.writeBinary(pinAuth);
             }
         }
@@ -154,22 +157,19 @@ public class CredentialManagementCommand {
         ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
         try (CBORGenerator cborGenerator = (CBORGenerator) CTAP2ProtocolHelpers.cborMapper.createGenerator(byteArrayOutputStream)) {
             cborGenerator.writeStartObject(null, 1);
-            switch (subCommand) {
-                case 0x04:
-                    cborGenerator.writePropertyId(0x01); // params
-                    cborGenerator.writeBinary(rpidHash);
-                    break;
-                case 0x06:
-                    cborGenerator.writePropertyId(0x02); // params
-                    cborGenerator.writeStartObject(null, 2);
-                    cborGenerator.writeName("type");
-                    cborGenerator.writeString("public-key");
-                    cborGenerator.writeName("id");
-                    cborGenerator.writeBinary(credentialId);
-                    cborGenerator.writeEndObject();
-                    break;
-                default:
-                    throw new IllegalStateException("auth parameter is only for subcommands 0x04 and 0x06");
+            if (subCommand == CredentialManagementSubCommand.enumerateCredentialsBegin.v) {
+                cborGenerator.writePropertyId(CredentialManagementSubCommandParameter.rpIDHash.v);
+                cborGenerator.writeBinary(rpidHash);
+            } else if (subCommand == CredentialManagementSubCommand.deleteCredential.v) {
+                cborGenerator.writePropertyId(CredentialManagementSubCommandParameter.credentialID.v);
+                cborGenerator.writeStartObject(null, 2);
+                cborGenerator.writeName("type");
+                cborGenerator.writeString("public-key");
+                cborGenerator.writeName("id");
+                cborGenerator.writeBinary(credentialId);
+                cborGenerator.writeEndObject();
+            } else {
+                throw new IllegalStateException("auth parameter is only for enumerateCredentialsBegin and deleteCredential");
             }
             cborGenerator.writeEndObject();
         }

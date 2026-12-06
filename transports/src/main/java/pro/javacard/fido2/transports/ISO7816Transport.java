@@ -1,6 +1,8 @@
 package pro.javacard.fido2.transports;
 
 import pro.javacard.fido2.common.enums.CTAP2Command;
+import static pro.javacard.fido2.common.ISO7816.*;
+
 import apdu4j.core.CommandAPDU;
 import apdu4j.core.ResponseAPDU;
 import tools.jackson.databind.node.ObjectNode;
@@ -39,7 +41,7 @@ public abstract class ISO7816Transport implements CTAP2Transport {
     }
 
     public byte[] select() throws IOException {
-        return check(new ResponseAPDU(transmit(CTAP2Commands.select())), 0x9000).getData();
+        return check(new ResponseAPDU(transmit(CTAP2Commands.select())), SW_OK).getData();
     }
 
     @Override
@@ -48,35 +50,39 @@ public abstract class ISO7816Transport implements CTAP2Transport {
         ResponseAPDU response = null;
         if (!extendedMode) {
             // split the command into 255 byte chunks
-            List<byte[]> chunks = split(cmd, 255);
+            List<byte[]> chunks = split(cmd, LC_SHORT);
             for (int i = 0; i < chunks.size(); i++) {
-                CommandAPDU chunkCommand = new CommandAPDU(i == chunks.size() - 1 ? 0x80 : 0x90, 0x10, 0x00, 0x00, chunks.get(0), 256);
+                int cla = i == chunks.size() - 1 ? CLA_PROPRIETARY : CLA_PROPRIETARY_CHAINING;
+                CommandAPDU chunkCommand = new CommandAPDU(cla, INS_NFCCTAP_MSG, NONE, NONE, chunks.get(0), LE_SHORT);
                 response = new ResponseAPDU(transmit(chunkCommand.getBytes()));
                 if (i != chunks.size() - 1)
-                    check(response, 0x9000);
+                    check(response, SW_OK);
             }
         } else {
             // NOTE: we force the command APDU to be with extended semantics by requiring the response to always be 65536 (0x0000 on wire)
-            response = new ResponseAPDU(transmit(new CommandAPDU(0x80, 0x10, 0x00, 0x00, cmd, 65536).getBytes()));
+            CommandAPDU command = new CommandAPDU(CLA_PROPRIETARY, INS_NFCCTAP_MSG, NONE, NONE, cmd, LE_EXTENDED);
+            response = new ResponseAPDU(transmit(command.getBytes()));
         }
 
-        if (extendedMode && response.getSW1() == 0x61) {
+        if (extendedMode && response.getSW1() == SW1_BYTES_REMAINING) {
             logger.warn("Chunked response in extended APDU mode");
         }
 
-        if (!extendedMode && response.getData().length > 256) {
+        if (!extendedMode && response.getData().length > LE_SHORT) {
             logger.warn("Using short APDU mode and got extended APDU response!");
         }
 
         // Avoid endless loop from bad/broken/buggy card by limited for
         for (int i = 0; i < 20; i++) {
             result.write(response.getData());
-            if (response.getSW1() == 0x61)
-                response = new ResponseAPDU(transmit(new CommandAPDU(0x80, 0xC0, 0x00, 0x00, response.getSW2() == 0 ? 256 : response.getSW2()).getBytes()));
-            else break;
+            if (response.getSW1() != SW1_BYTES_REMAINING)
+                break;
+            int le = response.getSW2() == 0 ? LE_SHORT : response.getSW2();
+            CommandAPDU more = new CommandAPDU(CLA_PROPRIETARY, INS_GET_RESPONSE, NONE, NONE, le);
+            response = new ResponseAPDU(transmit(more.getBytes()));
         }
         // Last response
-        check(response, 0x9000);
+        check(response, SW_OK);
         return result.toByteArray();
     }
 
@@ -96,7 +102,7 @@ public abstract class ISO7816Transport implements CTAP2Transport {
             // Issue initial SELECT
             byte[] selectResponse = transmit(CTAP2Commands.select());
             ResponseAPDU response = new ResponseAPDU(selectResponse);
-            if (response.getSW() != 0x9000) {
+            if (response.getSW() != SW_OK) {
                 logger.error(String.format("SELECT returned %04X%n", response.getSW()));
                 return null;
             }

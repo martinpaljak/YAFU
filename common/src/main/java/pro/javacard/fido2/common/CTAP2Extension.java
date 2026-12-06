@@ -1,5 +1,6 @@
 package pro.javacard.fido2.common;
 
+import pro.javacard.fido2.common.enums.HMACSecretParameter;
 import tools.jackson.dataformat.cbor.CBORGenerator;
 
 import java.io.IOException;
@@ -34,11 +35,11 @@ public abstract class CTAP2Extension {
         void serializeGetAssertionCBOR(CBORGenerator generator) throws IOException {
             generator.writeName(getExtensionName());
             generator.writeStartObject(null, 3);
-            generator.writePropertyId(1);
+            generator.writePropertyId(HMACSecretParameter.keyAgreement.v);
             P256.pubkey2cbor(hostPublic, generator, COSEPublicKey.ECDH_ES_HKDF_256);
-            generator.writePropertyId(2);
+            generator.writePropertyId(HMACSecretParameter.saltEnc.v);
             generator.writeBinary(saltEnc);
-            generator.writePropertyId(3);
+            generator.writePropertyId(HMACSecretParameter.saltAuth.v);
             generator.writeBinary(saltAuth);
             generator.writeEndObject();
         }

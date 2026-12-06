@@ -13,6 +13,9 @@ import java.util.Arrays;
 
 // PIN protocol implementation helpers
 public final class PINProtocols {
+    // PIN/UV auth protocol one
+    public static final int V1 = 1;
+
 
     public static byte[] pad00(byte[] text, int blocksize) {
         int total = (text.length / blocksize + 1) * blocksize;
