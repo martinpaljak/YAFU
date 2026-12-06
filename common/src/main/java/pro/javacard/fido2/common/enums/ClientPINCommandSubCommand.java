@@ -8,7 +8,7 @@ public enum ClientPINCommandSubCommand {
     getPINToken(5),
     getPinUvAuthTokenUsingUvWithPermissions(6), // 2.1
     getUVRetries(7), // 2.1
-    getPinUvAuthTokenUsingPinWithPermissions(8); // 2.1
+    getPinUvAuthTokenUsingPinWithPermissions(9); // 2.1
 
     private final byte v;
 

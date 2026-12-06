@@ -10,8 +10,8 @@ public enum ClientPINCommandParameter {
     pinAuth(4),
     newPinEnc(5),
     pinHashEnc(6),
-    permissions(7), // 2.1
-    rpId(8); // 2.1
+    permissions(9), // 2.1
+    rpId(0x0A); // 2.1
     private final byte v;
 
     ClientPINCommandParameter(int v) {
