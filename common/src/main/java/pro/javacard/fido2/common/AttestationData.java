@@ -3,6 +3,7 @@ package pro.javacard.fido2.common;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
+import org.bouncycastle.jcajce.interfaces.MLDSAPublicKey;
 import org.bouncycastle.util.encoders.Hex;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -92,6 +93,10 @@ public class AttestationData {
             pubkey.put("kty", "EC");
             pubkey.put("x", CryptoUtils.leftpad(CryptoUtils.positive(ecpub.getW().getAffineX().toByteArray()), alg.crv.len));
             pubkey.put("y", CryptoUtils.leftpad(CryptoUtils.positive(ecpub.getW().getAffineY().toByteArray()), alg.crv.len));
+        } else if (publicKey instanceof MLDSAPublicKey) {
+            pubkey.put("alg", alg.jca);
+            pubkey.put("kty", "AKP");
+            pubkey.put("pub", MLDSA.pubkey2bytes((MLDSAPublicKey) publicKey));
         } else {
             throw new IllegalArgumentException("Unknown public key: " + publicKey);
         }

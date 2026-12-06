@@ -1,5 +1,6 @@
 package pro.javacard.fido2.common;
 
+import org.bouncycastle.jcajce.interfaces.MLDSAPublicKey;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -34,6 +35,7 @@ public class COSEPublicKey {
             case ES256, ES384 ->
                     CryptoUtils.xy2pub(alg.crv, COSE.Label.x.of(parsed).binaryValue(), COSE.Label.y.of(parsed).binaryValue());
             case EdDSA -> Ed25519.bytes2pubkey(COSE.Label.x.of(parsed).binaryValue());
+            case ML_DSA_44, ML_DSA_65, ML_DSA_87 -> MLDSA.bytes2pubkey(alg, COSE.Label.pub.of(parsed).binaryValue());
         };
     }
 
@@ -50,6 +52,7 @@ public class COSEPublicKey {
         return switch (COSE.Algorithm.of(pubkey)) {
             case ES256, ES384 -> CryptoUtils.pubkey2uncompressed((ECPublicKey) pubkey);
             case EdDSA -> Ed25519.pubkey2bytes((EdECPublicKey) pubkey);
+            case ML_DSA_44, ML_DSA_65, ML_DSA_87 -> MLDSA.pubkey2bytes((MLDSAPublicKey) pubkey);
         };
     }
 
@@ -59,6 +62,7 @@ public class COSEPublicKey {
         return switch (alg) {
             case ES256, ES384 -> CryptoUtils.uncompressed2pubkey(alg.crv, bytes);
             case EdDSA -> Ed25519.bytes2pubkey(bytes);
+            case ML_DSA_44, ML_DSA_65, ML_DSA_87 -> MLDSA.bytes2pubkey(alg, bytes);
         };
     }
 

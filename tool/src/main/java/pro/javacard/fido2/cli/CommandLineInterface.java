@@ -69,6 +69,9 @@ abstract class CommandLineInterface {
     protected static OptionSpec<Void> OPT_P256 = parser.acceptsAll(Arrays.asList("p256"), "Use P-256 keys");
     protected static OptionSpec<Void> OPT_ED25519 = parser.acceptsAll(Arrays.asList("ed25519"), "Use Ed25519 keys");
     protected static OptionSpec<Void> OPT_P384 = parser.acceptsAll(Arrays.asList("p384"), "Use P-384 keys");
+    protected static OptionSpec<Void> OPT_MLDSA44 = parser.acceptsAll(Arrays.asList("mldsa44"), "Use ML-DSA-44 keys");
+    protected static OptionSpec<Void> OPT_MLDSA65 = parser.acceptsAll(Arrays.asList("mldsa65"), "Use ML-DSA-65 keys");
+    protected static OptionSpec<Void> OPT_MLDSA87 = parser.acceptsAll(Arrays.asList("mldsa87"), "Use ML-DSA-87 keys");
 
     // Credential algorithm, P-256 unless asked otherwise
     static COSE.Algorithm algorithm(OptionSet options) {
@@ -76,6 +79,12 @@ abstract class CommandLineInterface {
             return COSE.Algorithm.EdDSA;
         if (options.has(OPT_P384))
             return COSE.Algorithm.ES384;
+        if (options.has(OPT_MLDSA44))
+            return COSE.Algorithm.ML_DSA_44;
+        if (options.has(OPT_MLDSA65))
+            return COSE.Algorithm.ML_DSA_65;
+        if (options.has(OPT_MLDSA87))
+            return COSE.Algorithm.ML_DSA_87;
         return COSE.Algorithm.ES256;
     }
 
