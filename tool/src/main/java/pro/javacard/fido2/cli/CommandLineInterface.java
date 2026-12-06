@@ -150,6 +150,10 @@ abstract class CommandLineInterface {
         return options.has(OPT_CHANGE_PIN) || options.has(OPT_LIST_CREDENTIALS) ||  options.has(OPT_DELETE) || options.has(OPT_REGISTER) || options.has(OPT_AUTHENTICATE);
     }
 
+    static boolean noAction(OptionSet options) {
+        return !(options.has(OPT_GET_INFO) || options.has(OPT_WINK) || options.has(OPT_RESET) || options.has(OPT_PIN) || requiresPIN(options));
+    }
+
     // See https://stackoverflow.com/questions/18631597/java-on-windows-test-if-a-java-application-is-run-as-an-elevated-process-with
     interface Shell32 extends StdCallLibrary {
         boolean IsUserAnAdmin() throws LastErrorException;

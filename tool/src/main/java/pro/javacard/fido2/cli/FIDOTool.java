@@ -268,8 +268,8 @@ public final class FIDOTool extends CommandLineInterface {
 
                 TransportMetadata metadata = transport.getMetadata();
 
-                if (options.has(OPT_GET_INFO) || requiresPIN(options)) {
-                    if (options.has(OPT_GET_INFO)) {
+                if (options.has(OPT_GET_INFO) || requiresPIN(options) || noAction(options)) {
+                    if (options.has(OPT_GET_INFO) || noAction(options)) {
                         //byte[] GET_VERSION = Hex.decode("00030000000000");
                         //byte[] response = transport.transmitCTAP1(GET_VERSION);
                         //ResponseAPDU resp = new ResponseAPDU(response);
