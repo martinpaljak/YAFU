@@ -23,12 +23,31 @@ public class CredentialManagementCommand {
     // deleteCredential
 
 
+    // getInfo options for the final and the preview command
+    public static final String MGMT_OPTION = "credMgmt";
+    public static final String PREVIEW_OPTION = "credentialMgmtPreview";
+
+    CTAP2Command command = CTAP2Command.authenticatorCredentialManagementPre;
     byte subCommand = -1;
     byte[] pinAuth;
     byte pinProtocol = -1;
     byte[] rpidHash;
     byte[] credentialId;
     byte[] pinToken;
+
+    public CredentialManagementCommand withCommand(CTAP2Command command) {
+        this.command = command;
+        return this;
+    }
+
+    // Final command if the device has it, preview otherwise
+    public static CTAP2Command command(AuthenticatorInfo info) {
+        if (info.option(MGMT_OPTION).orElse(false))
+            return CTAP2Command.authenticatorCredentialManagement;
+        if (info.option(PREVIEW_OPTION).orElse(false) || info.has(CTAPVersion.FIDO_2_1_PRE))
+            return CTAP2Command.authenticatorCredentialManagementPre;
+        throw new CTAPProtocolError("No credential management: no %s or %s option and no %s version".formatted(MGMT_OPTION, PREVIEW_OPTION, CTAPVersion.FIDO_2_1_PRE.name()));
+    }
 
     public CredentialManagementCommand withSubCommand(int command) {
         subCommand = (byte) (command & 0X7F);
@@ -62,11 +81,6 @@ public class CredentialManagementCommand {
 
     static CredentialManagementCommand of(CredentialManagementSubCommand sub) {
         return new CredentialManagementCommand().withSubCommand(sub.v);
-    }
-
-    // This is FIDO_2_1_PRE feature/implementation
-    public static boolean supported(AuthenticatorInfo info) {
-        return info.option("credentialMgmtPreview").isPresent() || info.has(CTAPVersion.FIDO_2_1_PRE);
     }
 
     public static CredentialManagementCommand getCredsMetadata() {
@@ -153,7 +167,7 @@ public class CredentialManagementCommand {
                 cborGenerator.writeBinary(pinAuth);
             }
         }
-        return CTAP2ProtocolHelpers.ctap2command(CTAP2Command.authenticatorCredentialManagementPre, byteArrayOutputStream.toByteArray());
+        return CTAP2ProtocolHelpers.ctap2command(command, byteArrayOutputStream.toByteArray());
     }
 
     public byte[] getAuthParameter() {

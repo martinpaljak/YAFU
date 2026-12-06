@@ -329,10 +329,6 @@ public final class FIDOTool extends CommandLineInterface {
                     }
                 }
 
-                if ((options.has(OPT_LIST_CREDENTIALS) || options.has(OPT_DELETE)) && (info == null || !CredentialManagementCommand.supported(info))) {
-                    throw new CTAPProtocolError("No FIDO_2_1_PRE version and credentialMgmtPreview option!");
-                }
-
                 if (options.has(OPT_RESET)) {
                     if (useU2F(transport, options)) {
                         System.err.println("U2F devices can not be reset");
@@ -343,7 +339,7 @@ public final class FIDOTool extends CommandLineInterface {
                 } else if (options.has(OPT_CHANGE_PIN)) {
                     ctap2(CTAP2Commands.make_changePIN(options.valueOf(OPT_PIN), options.valueOf(OPT_CHANGE_PIN), deviceKey, ephemeral), transport);
                 } else if (options.has(OPT_LIST_CREDENTIALS)) {
-                    List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(transport, pinProtocol, pinToken);
+                    List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(transport, CredentialManagementCommand.command(info), pinProtocol, pinToken);
                     OptionalInt maxnamelen = credentials.stream().mapToInt(e -> (e.getUsername() + "@" + e.getRpId()).length()).max();
                     if (maxnamelen.isPresent()) {
                         String format1 = String.format("%%-%ds%%s%%n", maxnamelen.getAsInt() + 3);
@@ -361,7 +357,7 @@ public final class FIDOTool extends CommandLineInterface {
                             String[] elements = param.split("@");
                             if (elements.length != 2)
                                 throw new IllegalArgumentException("Specify user@   domain");
-                            List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(transport, pinProtocol, pinToken);
+                            List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(transport, CredentialManagementCommand.command(info), pinProtocol, pinToken);
                             credentials = credentials.stream().filter(c -> Objects.equals(c.getRpId(), elements[1]) && c.getUsername().equals(elements[0])).collect(Collectors.toList());
                             if (credentials.size() == 0) {
                                 System.err.println("Credential not found: " + param);
@@ -378,7 +374,7 @@ public final class FIDOTool extends CommandLineInterface {
                         } else {
                             credential = Hex.decode(param);
                         }
-                        CredentialManagementCommand cmd = CredentialManagementCommand.deleteCredential(credential).withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
+                        CredentialManagementCommand cmd = CredentialManagementCommand.deleteCredential(credential).withCommand(CredentialManagementCommand.command(info)).withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
                         CTAP2ProtocolHelpers.ctap2(cmd.build(), transport);
                         System.out.printf("Credential %s deleted%n", Hex.toHexString(credential));
                     }

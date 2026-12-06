@@ -123,6 +123,7 @@ public class CTAP2ProtocolHelpers {
                     return translateKeys(GetAssertionResponseParameter::valueOf, cborRespopnse);
                 case authenticatorClientPIN:
                     return translateKeys(ClientPINResponseParameter::valueOf, cborRespopnse);
+                case authenticatorCredentialManagement:
                 case authenticatorCredentialManagementPre:
                     return translateKeys(CredentialManagementPreResponseParameter::valueOf, cborRespopnse);
                 default:
@@ -158,7 +159,7 @@ public class CTAP2ProtocolHelpers {
             case authenticatorMakeCredential -> MakeCredentialCommandParameter::valueOf;
             case authenticatorGetAssertion -> GetAssertionCommandParameter::valueOf;
             case authenticatorClientPIN -> ClientPINCommandParameter::valueOf;
-            case authenticatorCredentialManagementPre -> CredentialManagementPreCommandParameter::valueOf;
+            case authenticatorCredentialManagement, authenticatorCredentialManagementPre -> CredentialManagementPreCommandParameter::valueOf;
             default -> CBORDiag.NO_NAMES;
         };
     }
@@ -170,7 +171,7 @@ public class CTAP2ProtocolHelpers {
             case authenticatorMakeCredential -> MakeCredentialResponseParameter::valueOf;
             case authenticatorGetAssertion -> GetAssertionResponseParameter::valueOf;
             case authenticatorClientPIN -> ClientPINResponseParameter::valueOf;
-            case authenticatorCredentialManagementPre -> CredentialManagementPreResponseParameter::valueOf;
+            case authenticatorCredentialManagement, authenticatorCredentialManagementPre -> CredentialManagementPreResponseParameter::valueOf;
             default -> CBORDiag.NO_NAMES;
         };
     }
@@ -208,8 +209,8 @@ public class CTAP2ProtocolHelpers {
     }
 
 
-    public static List<FIDOCredential> listCredentials(CTAP2Transport transport, PinUvAuth pinProtocol, byte[] pinToken) throws IOException {
-        CredentialManagementCommand cmd = CredentialManagementCommand.getCredsMetadata().withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
+    public static List<FIDOCredential> listCredentials(CTAP2Transport transport, CTAP2Command command, PinUvAuth pinProtocol, byte[] pinToken) throws IOException {
+        CredentialManagementCommand cmd = CredentialManagementCommand.getCredsMetadata().withCommand(command).withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
         ObjectNode response = ctap2(cmd.build(), transport);
         int inUse = response.get("existingResidentCredentialsCount").asInt();
         int maxAvail = response.get("maxPossibleRemainingResidentCredentialsCount").asInt();
@@ -223,7 +224,7 @@ public class CTAP2ProtocolHelpers {
 
         // List RP-s
         Map<String, byte[]> rpList = new LinkedHashMap<>();
-        cmd = CredentialManagementCommand.getRPs().withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
+        cmd = CredentialManagementCommand.getRPs().withCommand(command).withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
         response = ctap2(cmd.build(), transport);
         int rp_count = response.get(CredentialManagementPreResponseParameter.totalRPs.name()).asInt();
         while (rp_count > 0) {
@@ -232,12 +233,12 @@ public class CTAP2ProtocolHelpers {
             rpList.put(rpId, hash);
             rp_count--;
             if (rp_count > 0)
-                response = ctap2(CredentialManagementCommand.getNextRP().build(), transport);
+                response = ctap2(CredentialManagementCommand.getNextRP().withCommand(command).build(), transport);
         }
 
         // Loop rp, getting credentials
         for (Map.Entry<String, byte[]> rpListEntry : rpList.entrySet()) {
-            cmd = CredentialManagementCommand.getCredentials(rpListEntry.getValue()).withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
+            cmd = CredentialManagementCommand.getCredentials(rpListEntry.getValue()).withCommand(command).withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
             response = ctap2(cmd.build(), transport);
             int cred_count = response.get(CredentialManagementPreResponseParameter.totalCredentials.name()).asInt();
             while (cred_count > 0) {
@@ -254,7 +255,7 @@ public class CTAP2ProtocolHelpers {
 
                 cred_count--;
                 if (cred_count > 0)
-                    response = ctap2(CredentialManagementCommand.getNextCredential().build(), transport);
+                    response = ctap2(CredentialManagementCommand.getNextCredential().withCommand(command).build(), transport);
             }
         }
         // list credentials
