@@ -5,10 +5,14 @@ on:
     branches:
       - main
       - next
+      - wip
   pull_request:
     branches:
       - main
 name: Build robot
+env:
+  # Pull requests and the wip branch are built but never published
+  PUBLISH: ${{ github.event_name != 'pull_request' && github.ref != 'refs/heads/wip' }}
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -26,14 +30,14 @@ jobs:
           distribution: zulu
           cache: maven
       - name: Set up publishing
-        if: github.event_name != 'pull_request'
+        if: env.PUBLISH == 'true'
         uses: martinpaljak/maven-ssh-deploy@v2
         with:
           host: mvn.javacard.pro
           key: ${{ secrets.SSH_KEY }}
           fingerprint: SHA256:auiF3nHWvDmvq2stDl+QEECCqMcDp+FY1/bDRnvxpRw
       - name: Build and deploy
-        run: ./mvnw -P exe -U -B -T1C deploy -Dmaven.deploy.skip=${{ github.event_name == 'pull_request' }}
+        run: ./mvnw -P exe -U -B -T1C deploy -Dmaven.deploy.skip=${{ env.PUBLISH != 'true' }}
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         id: create_release
