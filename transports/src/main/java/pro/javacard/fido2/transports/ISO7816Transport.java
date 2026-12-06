@@ -17,7 +17,7 @@ import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import static pro.javacard.fido2.common.CTAP2ProtocolHelpers.ctap2;
@@ -107,7 +107,7 @@ public abstract class ISO7816Transport implements CTAP2Transport {
                 return null;
             }
             String select_response = new String(response.getData(), StandardCharsets.UTF_8);
-            EnumSet<CTAPVersion> versions = EnumSet.noneOf(CTAPVersion.class);
+            var versions = new LinkedHashSet<CTAPVersion>();
 
             if (select_response.equals("U2F_V2")) {
                 versions.add(CTAPVersion.U2F_V2);
@@ -119,7 +119,7 @@ public abstract class ISO7816Transport implements CTAP2Transport {
 
             // Check for FIDO2
             byte[] cmd = ctap2command(CTAP2Command.authenticatorGetInfo, new byte[0]);
-            AuthenticatorInfo.of(ctap2(cmd, this)).versions().forEach(v -> versions.add(CTAPVersion.valueOf(v)));
+            AuthenticatorInfo.of(ctap2(cmd, this)).versions().forEach(v -> versions.add(CTAPVersion.parse(v)));
             logger.info("Found device with support for {}", versions);
             return new DefaultTransportMetadata("1.0.0", getDeviceName(), versions);
         } catch (IOException e) {

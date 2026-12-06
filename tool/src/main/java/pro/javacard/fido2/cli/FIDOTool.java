@@ -206,7 +206,7 @@ public final class FIDOTool extends CommandLineInterface {
                     for (HidDevice device : devices) {
                         // List is filtered for valid devices, we can probe for more information
                         USBTransport probe = USBTransport.getInstance(device, handler);
-                        String transports = probe.getMetadata().getTransportVersions().stream().map(Enum::toString).collect(Collectors.joining(", "));
+                        String transports = probe.getMetadata().getTransportVersions().stream().map(CTAPVersion::toString).collect(Collectors.joining(", "));
                         System.out.printf("- %s%s (v%s by %s, supporting %s)%n", Platform.isLinux() ? device.getPath() + " " : "", device.getProduct(), probe.getMetadata().getDeviceVersion(), device.getManufacturer(), transports);
                     }
                     chosenOne = null; // compiler sugar
@@ -275,7 +275,7 @@ public final class FIDOTool extends CommandLineInterface {
                         //byte[] response = transport.transmitCTAP1(GET_VERSION);
                         //ResponseAPDU resp = new ResponseAPDU(response);
                         //System.out.println("GET_VERSION: " + new String(resp.getData(), StandardCharsets.UTF_8));
-                        String versions = metadata.getTransportVersions().stream().map(Enum::name).collect(Collectors.joining(", "));
+                        String versions = metadata.getTransportVersions().stream().map(CTAPVersion::toString).collect(Collectors.joining(", "));
                         System.out.printf("%s (v%s, %s)%n", metadata.getDeviceName(), metadata.getDeviceVersion(), versions);
                     }
 

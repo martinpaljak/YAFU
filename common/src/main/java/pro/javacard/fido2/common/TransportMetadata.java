@@ -13,7 +13,7 @@ public abstract class TransportMetadata {
 
     @Override
     public String toString() {
-        String transports = getTransportVersions().stream().map(Enum::toString).collect(Collectors.joining(", "));
+        String transports = getTransportVersions().stream().map(CTAPVersion::toString).collect(Collectors.joining(", "));
         return String.format("%s (v%s, %s)", getDeviceName(), getDeviceVersion(), transports);
     }
 }
