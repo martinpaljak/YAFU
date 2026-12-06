@@ -216,6 +216,11 @@ public class CTAP2ProtocolHelpers {
 
         List<FIDOCredential> credentials = new ArrayList<>();
 
+        // RP enumeration of an empty authenticator is an error
+        if (inUse == 0) {
+            return credentials;
+        }
+
         // List RP-s
         Map<String, byte[]> rpList = new LinkedHashMap<>();
         cmd = CredentialManagementCommand.getRPs().withPinToken(pinToken);
