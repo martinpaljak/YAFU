@@ -15,6 +15,10 @@ import java.util.Arrays;
 public final class PINProtocols {
     // PIN/UV auth protocol one
     public static final int V1 = 1;
+    // PIN/UV auth protocol two
+    public static final int V2 = 2;
+    // AES block size, also the IV length
+    public static final int AES_BLOCK = 16;
 
 
     public static byte[] pad00(byte[] text, int blocksize) {
@@ -45,36 +49,45 @@ public final class PINProtocols {
     }
 
     public static byte[] aes256_decrypt(byte[] key, byte[] payload) {
+        return aes256_decrypt(key, new byte[AES_BLOCK], payload);
+    }
+
+    public static byte[] aes256_encrypt(byte[] key, byte[] payload) {
+        return aes256_encrypt(key, new byte[AES_BLOCK], payload);
+    }
+
+    public static byte[] aes256_decrypt(byte[] key, byte[] iv, byte[] payload) {
+        return aes256(Cipher.DECRYPT_MODE, key, iv, payload);
+    }
+
+    public static byte[] aes256_encrypt(byte[] key, byte[] iv, byte[] payload) {
+        return aes256(Cipher.ENCRYPT_MODE, key, iv, payload);
+    }
+
+    static byte[] aes256(int mode, byte[] key, byte[] iv, byte[] payload) {
         try {
             Cipher aes256 = Cipher.getInstance("AES/CBC/NoPadding");
-            aes256.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(new byte[16]));
+            aes256.init(mode, new SecretKeySpec(key, "AES"), new IvParameterSpec(iv));
             return aes256.doFinal(payload);
         } catch (GeneralSecurityException e) {
             throw new RuntimeException(e);
         }
     }
 
-    public static byte[] aes256_encrypt(byte[] key, byte[] payload) {
+    // ECDH x coordinate of the shared point
+    public static byte[] ecdh(ECPublicKey cardKey, KeyPair hostEphemeral) {
         try {
-            Cipher aes256 = Cipher.getInstance("AES/CBC/NoPadding");
-            aes256.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new IvParameterSpec(new byte[16]));
-            return aes256.doFinal(payload);
+            KeyAgreement ka = KeyAgreement.getInstance("ECDH");
+            ka.init(hostEphemeral.getPrivate());
+            ka.doPhase(cardKey, true);
+            return ka.generateSecret();
         } catch (GeneralSecurityException e) {
             throw new RuntimeException(e);
         }
     }
 
     public static byte[] shared_secret(ECPublicKey cardKey, KeyPair hostEphemeral) {
-        try {
-            // Derive secret SHA-256((baG).x)
-            KeyAgreement ka = KeyAgreement.getInstance("ECDH");
-            ka.init(hostEphemeral.getPrivate());
-            ka.doPhase(cardKey, true);
-            byte[] shared_secret = ka.generateSecret();
-            // Do SHA256 of the point
-            return sha256(shared_secret);
-        } catch (GeneralSecurityException e) {
-            throw new RuntimeException(e);
-        }
+        // Derive secret SHA-256((baG).x)
+        return sha256(ecdh(cardKey, hostEphemeral));
     }
 }

@@ -17,6 +17,8 @@ public class ClientPINCommand {
     byte[] newPinEnc;
     byte[] pinHashEnc;
     ECPublicKey keyAgreementKey;
+    int permissions = -1;
+    String rpId;
 
     public ClientPINCommand withProtocol(int protocol) {
         this.protocol = (byte) (protocol & 0xFF);
@@ -48,12 +50,26 @@ public class ClientPINCommand {
         return this;
     }
 
+    public ClientPINCommand withPermissions(int permissions) {
+        this.permissions = permissions;
+        return this;
+    }
+
+    public ClientPINCommand withRpId(String rpId) {
+        this.rpId = rpId;
+        return this;
+    }
+
     public static ClientPINCommand getRetriesV1() {
         return new ClientPINCommand().withProtocol(PINProtocols.V1).withSubCommand(ClientPINCommandSubCommand.getReries.value());
     }
 
     public static ClientPINCommand getKeyAgreementV1() {
         return new ClientPINCommand().withProtocol(PINProtocols.V1).withSubCommand(ClientPINCommandSubCommand.getKeyAgreement.value());
+    }
+
+    public static ClientPINCommand getKeyAgreement(PinUvAuth protocol) {
+        return new ClientPINCommand().withProtocol(protocol.number()).withSubCommand(ClientPINCommandSubCommand.getKeyAgreement.value());
     }
 
     public byte[] build() {
@@ -70,6 +86,10 @@ public class ClientPINCommand {
             if (newPinEnc != null)
                 numItems++;
             if (pinHashEnc != null)
+                numItems++;
+            if (permissions != -1)
+                numItems++;
+            if (rpId != null)
                 numItems++;
 
             cborGenerator.writeStartObject(null, numItems);
@@ -92,6 +112,14 @@ public class ClientPINCommand {
             if (pinHashEnc != null) {
                 cborGenerator.writePropertyId(ClientPINCommandParameter.pinHashEnc.value());
                 cborGenerator.writeBinary(pinHashEnc);
+            }
+            if (permissions != -1) {
+                cborGenerator.writePropertyId(ClientPINCommandParameter.permissions.value());
+                cborGenerator.writeNumber(permissions);
+            }
+            if (rpId != null) {
+                cborGenerator.writePropertyId(ClientPINCommandParameter.rpId.value());
+                cborGenerator.writeString(rpId);
             }
         }
         return CTAP2ProtocolHelpers.ctap2command(CTAP2Command.authenticatorClientPIN, byteArrayOutputStream.toByteArray());

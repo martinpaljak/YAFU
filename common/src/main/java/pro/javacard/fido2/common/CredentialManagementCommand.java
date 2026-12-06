@@ -10,8 +10,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 
-import static pro.javacard.fido2.common.PINProtocols.hmac_sha256;
-import static pro.javacard.fido2.common.PINProtocols.left16;
 
 // FIDO_2_1_PRE stuff from https://fidoalliance.org/specs/fido2/vendor/CredentialManagementPrototype.pdf
 public class CredentialManagementCommand {
@@ -140,13 +138,13 @@ public class CredentialManagementCommand {
                 cborGenerator.writeNumber(pinProtocol);
             }
             if (pinToken != null && pinAuth == null) {
-                pinProtocol = PINProtocols.V1; // FIXME - this is not really right
+                PinUvAuth protocol = PinUvAuth.of(pinProtocol).orElseThrow(() -> new IllegalArgumentException("Unsupported pinProtocol: " + pinProtocol));
                 CredentialManagementSubCommand sub = CredentialManagementSubCommand.valueOf(subCommand)
                         .orElseThrow(() -> new IllegalArgumentException("Invalid subCommand for pinAuth: " + subCommand));
                 pinAuth = switch (sub) {
-                    case getCredsMetadata, enumerateRPsBegin -> left16(hmac_sha256(pinToken, new byte[]{sub.v}));
+                    case getCredsMetadata, enumerateRPsBegin -> protocol.authenticate(pinToken, new byte[]{sub.v});
                     case enumerateCredentialsBegin, deleteCredential ->
-                            left16(hmac_sha256(pinToken, CryptoUtils.concatenate(new byte[]{sub.v}, getAuthParameter())));
+                            protocol.authenticate(pinToken, CryptoUtils.concatenate(new byte[]{sub.v}, getAuthParameter()));
                     default -> throw new IllegalArgumentException("Invalid subCommand for pinAuth: " + subCommand);
                 };
             }

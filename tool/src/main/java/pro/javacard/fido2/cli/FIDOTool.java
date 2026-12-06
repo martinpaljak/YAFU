@@ -1,6 +1,7 @@
 package pro.javacard.fido2.cli;
 
 import pro.javacard.fido2.common.enums.CTAP2Command;
+import pro.javacard.fido2.common.enums.ClientPINPermission;
 import pro.javacard.fido2.common.enums.GetAssertionResponseParameter;
 import pro.javacard.fido2.common.enums.GetInfoResponseParameter;
 import pro.javacard.fido2.common.enums.MakeCredentialResponseParameter;
@@ -151,6 +152,7 @@ public final class FIDOTool extends CommandLineInterface {
             ECPublicKey deviceKey = null;
             byte[] sharedSecret = null;
             byte[] pinToken = null;
+            PinUvAuth pinProtocol = PinUvAuth.ONE;
             AuthenticatorInfo info = null;
 
             CTAP2Transport transport;
@@ -312,9 +314,19 @@ public final class FIDOTool extends CommandLineInterface {
 
                 // get PIN token
                 if (!useU2F(transport, options) && (requiresPIN(options) || options.has(OPT_PIN)) && (info != null && info.option("clientPin").orElse(false))) {
-                    // get PIN token
-                    ObjectNode token = ctap2(CTAP2Commands.make_getPinToken(getPIN(options), deviceKey, ephemeral), transport);
-                    pinToken = PINProtocols.aes256_decrypt(sharedSecret, token.get("pinToken").binaryValue());
+                    // Permissions with the device's protocol on 2.1 devices, legacy getPINToken on protocol 1 otherwise
+                    var scope = tokenScope(options);
+                    var modern = scope.permissions() == 0 ? Optional.<PinUvAuth>empty() : PinUvAuth.preferred(info);
+                    if (modern.isPresent()) {
+                        pinProtocol = modern.get();
+                        // Own key agreement, so that sharedSecret stays protocol 1 for hmac-secret and changePIN
+                        var key = P256.node2pubkey(ctap2(ClientPINCommand.getKeyAgreement(pinProtocol).build(), transport).get("keyAgreement"));
+                        ObjectNode token = ctap2(CTAP2Commands.make_getPinUvAuthToken(pinProtocol, getPIN(options), key, ephemeral, scope.permissions(), scope.rpId()), transport);
+                        pinToken = pinProtocol.decrypt(pinProtocol.shared_secret(key, ephemeral), token.get("pinToken").binaryValue());
+                    } else {
+                        ObjectNode token = ctap2(CTAP2Commands.make_getPinToken(getPIN(options), deviceKey, ephemeral), transport);
+                        pinToken = PINProtocols.aes256_decrypt(sharedSecret, token.get("pinToken").binaryValue());
+                    }
                 }
 
                 if ((options.has(OPT_LIST_CREDENTIALS) || options.has(OPT_DELETE)) && (info == null || !CredentialManagementCommand.supported(info))) {
@@ -331,7 +343,7 @@ public final class FIDOTool extends CommandLineInterface {
                 } else if (options.has(OPT_CHANGE_PIN)) {
                     ctap2(CTAP2Commands.make_changePIN(options.valueOf(OPT_PIN), options.valueOf(OPT_CHANGE_PIN), deviceKey, ephemeral), transport);
                 } else if (options.has(OPT_LIST_CREDENTIALS)) {
-                    List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(transport, pinToken);
+                    List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(transport, pinProtocol, pinToken);
                     OptionalInt maxnamelen = credentials.stream().mapToInt(e -> (e.getUsername() + "@" + e.getRpId()).length()).max();
                     if (maxnamelen.isPresent()) {
                         String format1 = String.format("%%-%ds%%s%%n", maxnamelen.getAsInt() + 3);
@@ -349,7 +361,7 @@ public final class FIDOTool extends CommandLineInterface {
                             String[] elements = param.split("@");
                             if (elements.length != 2)
                                 throw new IllegalArgumentException("Specify user@   domain");
-                            List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(transport, pinToken);
+                            List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(transport, pinProtocol, pinToken);
                             credentials = credentials.stream().filter(c -> Objects.equals(c.getRpId(), elements[1]) && c.getUsername().equals(elements[0])).collect(Collectors.toList());
                             if (credentials.size() == 0) {
                                 System.err.println("Credential not found: " + param);
@@ -366,7 +378,7 @@ public final class FIDOTool extends CommandLineInterface {
                         } else {
                             credential = Hex.decode(param);
                         }
-                        CredentialManagementCommand cmd = CredentialManagementCommand.deleteCredential(credential).withPinToken(pinToken);
+                        CredentialManagementCommand cmd = CredentialManagementCommand.deleteCredential(credential).withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
                         CTAP2ProtocolHelpers.ctap2(cmd.build(), transport);
                         System.out.printf("Credential %s deleted%n", Hex.toHexString(credential));
                     }
@@ -402,7 +414,7 @@ public final class FIDOTool extends CommandLineInterface {
                             makeCredentialCommand.withExtension(new CTAP2Extension.CredProtect(options.valueOf(OPT_PROTECT).byteValue()));
 
                         if (options.has(OPT_PIN)) {
-                            makeCredentialCommand.withV1PinAuth(left16(hmac_sha256(pinToken, clientDataHash)));
+                            makeCredentialCommand.withPinAuth(pinProtocol.authenticate(pinToken, clientDataHash)).withPinProtocol(pinProtocol.number());
                         }
 
                         makeCredentialCommand.withAlgorithm(algorithm(options).v);
@@ -505,7 +517,7 @@ public final class FIDOTool extends CommandLineInterface {
                     }
 
                     if (options.has(OPT_PIN))
-                        getAssertionCommand.withV1PinAuth(left16(hmac_sha256(pinToken, clientDataHash)));
+                        getAssertionCommand.withPinAuth(pinProtocol.authenticate(pinToken, clientDataHash)).withPinProtocol(pinProtocol.number());
 
 
                     final ObjectNode resp;
@@ -632,6 +644,29 @@ public final class FIDOTool extends CommandLineInterface {
                 transport.close();
             }
         }
+    }
+
+    // Permissions and rpId the action needs from a pinUvAuthToken, 0 for none
+    record TokenScope(int permissions, String rpId) {
+    }
+
+    static TokenScope tokenScope(OptionSet options) {
+        if (options.has(OPT_REGISTER))
+            return new TokenScope(ClientPINPermission.mc.v, domain(options.valueOf(OPT_REGISTER)));
+        if (options.has(OPT_AUTHENTICATE))
+            return new TokenScope(ClientPINPermission.ga.v, domain(options.valueOf(OPT_AUTHENTICATE)));
+        if (options.has(OPT_LIST_CREDENTIALS) || options.has(OPT_DELETE))
+            return new TokenScope(ClientPINPermission.cm.v, null);
+        return new TokenScope(0, null);
+    }
+
+    // Domain of user@domain or a plain domain, as the register and authenticate actions parse it
+    static String domain(String q) {
+        if (q.contains("@")) {
+            String[] elements = q.split("@");
+            return elements.length == 2 ? elements[1] : null;
+        }
+        return q.contains(".") ? q : null;
     }
 
     static String getPIN(OptionSet options) {

@@ -78,6 +78,11 @@ public class MakeCredentialCommand {
         return this;
     }
 
+    public MakeCredentialCommand withPinProtocol(int protocol) {
+        pinProtocol = protocol;
+        return this;
+    }
+
     public MakeCredentialCommand withOption(String option) {
         options.put(option, true);
         return this;

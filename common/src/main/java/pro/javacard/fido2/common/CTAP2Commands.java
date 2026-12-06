@@ -79,4 +79,19 @@ public final class CTAP2Commands {
                 .withPinHashEnc(pinHashEnc)
                 .build();
     }
+
+    // getPinUvAuthTokenUsingPinWithPermissions, rpId may be null
+    public static byte[] make_getPinUvAuthToken(PinUvAuth protocol, String pin, ECPublicKey cardKey, KeyPair hostEphemeral, int permissions, String rpId) {
+        byte[] sharedSecret = protocol.shared_secret(cardKey, hostEphemeral);
+        byte[] pinHashEnc = protocol.encrypt(sharedSecret, left16(sha256(pin.getBytes(StandardCharsets.UTF_8))));
+
+        return new ClientPINCommand()
+                .withProtocol(protocol.number())
+                .withSubCommand(ClientPINCommandSubCommand.getPinUvAuthTokenUsingPinWithPermissions.value())
+                .withHostKey((ECPublicKey) hostEphemeral.getPublic())
+                .withPinHashEnc(pinHashEnc)
+                .withPermissions(permissions)
+                .withRpId(rpId)
+                .build();
+    }
 }

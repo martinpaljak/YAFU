@@ -10,10 +10,11 @@ import java.util.Map;
 import java.util.Optional;
 
 // What authenticatorGetInfo told about the device: parsed once, so that nobody else reads the response
-public record AuthenticatorInfo(List<String> versions, Map<String, Boolean> options) {
+public record AuthenticatorInfo(List<String> versions, Map<String, Boolean> options, List<Integer> pinUvAuthProtocols) {
     public AuthenticatorInfo {
         versions = List.copyOf(versions);
         options = Map.copyOf(options);
+        pinUvAuthProtocols = List.copyOf(pinUvAuthProtocols);
     }
 
     // From the response with named keys, as ctap2() returns it
@@ -22,7 +23,9 @@ public record AuthenticatorInfo(List<String> versions, Map<String, Boolean> opti
         info.path(GetInfoResponseParameter.versions.name()).forEach(v -> versions.add(v.asString()));
         var options = new HashMap<String, Boolean>();
         info.path(GetInfoResponseParameter.options.name()).properties().forEach(e -> options.put(e.getKey(), e.getValue().asBoolean()));
-        return new AuthenticatorInfo(versions, options);
+        var protocols = new ArrayList<Integer>();
+        info.path(GetInfoResponseParameter.pinUvAuthProtocols.name()).forEach(n -> protocols.add(n.asInt()));
+        return new AuthenticatorInfo(versions, options, protocols);
     }
 
     public boolean has(CTAPVersion version) {

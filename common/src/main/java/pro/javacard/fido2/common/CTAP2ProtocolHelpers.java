@@ -208,8 +208,8 @@ public class CTAP2ProtocolHelpers {
     }
 
 
-    public static List<FIDOCredential> listCredentials(CTAP2Transport transport, byte[] pinToken) throws IOException {
-        CredentialManagementCommand cmd = CredentialManagementCommand.getCredsMetadata().withPinToken(pinToken);
+    public static List<FIDOCredential> listCredentials(CTAP2Transport transport, PinUvAuth pinProtocol, byte[] pinToken) throws IOException {
+        CredentialManagementCommand cmd = CredentialManagementCommand.getCredsMetadata().withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
         ObjectNode response = ctap2(cmd.build(), transport);
         int inUse = response.get("existingResidentCredentialsCount").asInt();
         int maxAvail = response.get("maxPossibleRemainingResidentCredentialsCount").asInt();
@@ -223,7 +223,7 @@ public class CTAP2ProtocolHelpers {
 
         // List RP-s
         Map<String, byte[]> rpList = new LinkedHashMap<>();
-        cmd = CredentialManagementCommand.getRPs().withPinToken(pinToken);
+        cmd = CredentialManagementCommand.getRPs().withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
         response = ctap2(cmd.build(), transport);
         int rp_count = response.get(CredentialManagementPreResponseParameter.totalRPs.name()).asInt();
         while (rp_count > 0) {
@@ -237,7 +237,7 @@ public class CTAP2ProtocolHelpers {
 
         // Loop rp, getting credentials
         for (Map.Entry<String, byte[]> rpListEntry : rpList.entrySet()) {
-            cmd = CredentialManagementCommand.getCredentials(rpListEntry.getValue()).withPinToken(pinToken);
+            cmd = CredentialManagementCommand.getCredentials(rpListEntry.getValue()).withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
             response = ctap2(cmd.build(), transport);
             int cred_count = response.get(CredentialManagementPreResponseParameter.totalCredentials.name()).asInt();
             while (cred_count > 0) {
