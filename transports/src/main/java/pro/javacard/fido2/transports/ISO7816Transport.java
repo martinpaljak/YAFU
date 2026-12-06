@@ -86,9 +86,20 @@ public abstract class ISO7816Transport implements CTAP2Transport {
         return result.toByteArray();
     }
 
+    // Card answered with an unexpected status word, as opposed to a transport failure
+    public static final class StatusWordException extends IOException {
+        private static final long serialVersionUID = -3027415934386012718L;
+        public final int sw;
+
+        public StatusWordException(String message, int sw) {
+            super(message);
+            this.sw = sw;
+        }
+    }
+
     public ResponseAPDU check(ResponseAPDU apdu, int expected) throws IOException {
         if (apdu.getSW() != expected)
-            throw new IOException(String.format("Failed to communicate CBOR over %s: 0x%04X", this.getClass().getSimpleName(), apdu.getSW()));
+            throw new StatusWordException(String.format("Failed to communicate CBOR over %s: 0x%04X", this.getClass().getSimpleName(), apdu.getSW()), apdu.getSW());
         return apdu;
     }
 
@@ -106,20 +117,22 @@ public abstract class ISO7816Transport implements CTAP2Transport {
                 logger.error(String.format("SELECT returned %04X%n", response.getSW()));
                 return null;
             }
-            String select_response = new String(response.getData(), StandardCharsets.UTF_8);
-            var versions = new LinkedHashSet<CTAPVersion>();
-
-            if (select_response.equals("U2F_V2")) {
-                versions.add(CTAPVersion.U2F_V2);
-            } else if (select_response.equals("FIDO_2_0")) {
-                versions.add(CTAPVersion.FIDO_2_0);
-            } else {
+            var selected = CTAPVersion.parse(new String(response.getData(), StandardCharsets.UTF_8));
+            if (!selected.equals(CTAPVersion.U2F_V2) && !selected.equals(CTAPVersion.FIDO_2_0))
                 return null;
-            }
+            var versions = new LinkedHashSet<CTAPVersion>();
+            versions.add(selected);
 
-            // Check for FIDO2
+            // Check for FIDO2. YubiKeys answer U2F_V2 to SELECT while supporting CTAP2
             byte[] cmd = ctap2command(CTAP2Command.authenticatorGetInfo, new byte[0]);
-            AuthenticatorInfo.of(ctap2(cmd, this)).versions().forEach(v -> versions.add(CTAPVersion.parse(v)));
+            try {
+                AuthenticatorInfo.of(ctap2(cmd, this)).versions().forEach(v -> versions.add(CTAPVersion.parse(v)));
+            } catch (UncheckedIOException e) {
+                // Only a status word refusal from a U2F_V2 card means "U2F only"
+                if (!(e.getCause() instanceof StatusWordException sw) || !selected.equals(CTAPVersion.U2F_V2))
+                    throw e;
+                logger.info("authenticatorGetInfo refused with 0x{}, assuming U2F only", String.format("%04X", sw.sw));
+            }
             logger.info("Found device with support for {}", versions);
             return new DefaultTransportMetadata("1.0.0", getDeviceName(), versions);
         } catch (IOException e) {
