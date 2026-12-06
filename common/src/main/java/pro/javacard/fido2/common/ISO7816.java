@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Martin Paljak <martin@martinpaljak.net>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pro.javacard.fido2.common;
 
 // Names for ISO 7816-4, NFCCTAP and U2F raw message numerics

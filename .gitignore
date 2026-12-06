@@ -8,3 +8,7 @@
 /applet/ant-javacard.jar
 pom.xml.versionsBackup
 target
+# Third party files, downloaded by fetch.sh
+/common/src/main/resources/pro/javacard/fido2/common/mds/blob.jwt
+/tool/src/main/resources/pro/javacard/fido2/tool/roots/
+/docs/CredentialManagementPrototype.pdf

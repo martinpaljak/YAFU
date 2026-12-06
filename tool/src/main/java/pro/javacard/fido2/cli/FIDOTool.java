@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2022 Martin Paljak <martin@martinpaljak.net>
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 package pro.javacard.fido2.cli;
 
 import pro.javacard.fido2.common.enums.CTAP2Command;

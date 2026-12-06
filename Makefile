@@ -12,3 +12,7 @@ today:
 fast:
 	./mvnw -T1C install -Dmaven.test.skip=true -Dspotbugs.skip=true
 	
+fetch:
+	./fetch.sh
+reuse:
+	reuse --no-multiprocessing lint
