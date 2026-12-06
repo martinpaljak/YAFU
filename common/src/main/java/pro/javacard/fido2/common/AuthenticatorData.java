@@ -65,7 +65,7 @@ public class AuthenticatorData {
     }
 
     public static AuthenticatorData fromBytes(byte[] bytes) throws IOException {
-        logger.warn("Parsing authenticator data: " + Hex.toHexString(bytes));
+        logger.debug("Parsing authenticator data: " + Hex.toHexString(bytes));
         ByteBuffer b = ByteBuffer.wrap(bytes);
         byte[] rpIdHash = new byte[32];
         b.get(rpIdHash);
