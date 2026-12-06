@@ -54,6 +54,13 @@ public class USBTransport implements CTAP2Transport {
 
     public static final byte CTAP_ERROR = 0x3F;
 
+    // Initialization packets have the top bit set, continuation packets carry a sequence number
+    static final byte TYPE_INIT = (byte) 0x80;
+    static final byte SEQ_MASK = 0x7F;
+    // First byte after the channel in error and keepalive packets
+    static final byte HEAD_ERROR = (byte) (TYPE_INIT | CTAP_ERROR);
+    static final byte HEAD_KEEPALIVE = (byte) (TYPE_INIT | CTAP_KEEPALIVE);
+
     public static final byte CAPABILITY_WINK = 0x01; // If set to 1, authenticator implements CTAPHID_WINK function
     public static final byte CAPABILITY_CBOR = 0x04; //	If set to 1, authenticator implements CTAPHID_CBOR function
     public static final byte CAPABILITY_NMSG = 0x08; // If set to 1, authenticator DOES NOT implement CTAPHID_MSG function
@@ -197,7 +204,7 @@ public class USBTransport implements CTAP2Transport {
         // First command has 0x80, rest have counter
         int i = 0;
         for (byte[] chunk : chunks) {
-            result.add(CryptoUtils.concatenate(channel, new byte[]{i == 0 ? (byte) (0x80 | cmd) : (byte) ((i - 1) & 0x7f)}, chunk));
+            result.add(CryptoUtils.concatenate(channel, new byte[]{i == 0 ? (byte) (TYPE_INIT | cmd) : (byte) ((i - 1) & SEQ_MASK)}, chunk));
             i++;
         }
         return result;
@@ -223,11 +230,13 @@ public class USBTransport implements CTAP2Transport {
             if (!Arrays.equals(recv_channel, channel)) {
                 throw new IOException("Channel mismatch during transaction!");
             }
-            byte cmdOrIndex = (byte) (byteBuffer.get() & 0x7f);
-            if ((cmdOrIndex & CTAP_ERROR) == CTAP_ERROR) {
+            byte head = byteBuffer.get();
+            // Compare the whole byte: a continuation sequence number can equal
+            // CTAP_ERROR or CTAP_KEEPALIVE in a long response
+            if (head == HEAD_ERROR) {
                 throw new IOException("Error: " + Error.valueOf(packet[7]));
             }
-            if ((cmdOrIndex & CTAP_KEEPALIVE) == CTAP_KEEPALIVE) {
+            if (head == HEAD_KEEPALIVE) {
                 if (packet[7] == STATUS_UPNEEDED) {
                     if (upNotified == false) {
                         try {
@@ -245,6 +254,7 @@ public class USBTransport implements CTAP2Transport {
                 }
                 continue;
             }
+            byte cmdOrIndex = (byte) (head & SEQ_MASK);
             if (j == 0) {
                 if (cmdOrIndex != cmd)
                     throw new IOException("Command mismatch during transaction: " + cmdOrIndex + " vs " + cmd);
