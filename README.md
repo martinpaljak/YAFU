@@ -1,6 +1,6 @@
 # YAFU - Yet Another FIDO Utility
 [![Latest release](https://img.shields.io/github/release/martinpaljak/YAFU.svg)](https://github.com/martinpaljak/YAFU/releases/latest)
-&nbsp;[![Maven version](https://img.shields.io/maven-metadata/v?label=javacard.pro%20version&metadataUrl=https%3A%2F%2Fmvn.javacard.pro%2Fmaven%2Fcom%2Fgithub%2Fmartinpaljak%2Fyafu%2Fmaven-metadata.xml)](https://gist.github.com/martinpaljak/c77d11d671260e24eef6c39123345cae)
+&nbsp;[![Maven version](https://img.shields.io/maven-metadata/v?label=mvn.javacard.pro&metadataUrl=https%3A%2F%2Fmvn.javacard.pro%2Fpublic-snapshots%2Fpro%2Fjavacard%2Fyafu%2Fmaven-metadata.xml)](https://mvn.javacard.pro/)
 &nbsp;[![Build status](https://github.com/martinpaljak/YAFU/actions/workflows/robot.yml/badge.svg?branch=main)](https://github.com/martinpaljak/YAFU/actions)
 &nbsp;[![Made in Estonia](https://img.shields.io/badge/Made_in-Estonia-blue)](https://estonia.ee)
 

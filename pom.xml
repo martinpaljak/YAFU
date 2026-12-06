@@ -3,7 +3,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <packaging>pom</packaging>
-    <groupId>com.github.martinpaljak</groupId>
+    <groupId>pro.javacard</groupId>
     <artifactId>fido2-toolbox</artifactId>
     <version>26.12.07-SNAPSHOT</version>
     <name>FIDO2/U2F/CTAP2 toolbox for Java/JavaCard</name>
@@ -11,20 +11,43 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <project.build.outputTimestamp>2026-12-06T23:55:44Z</project.build.outputTimestamp>
-        <apdu4j.version>26.06.04</apdu4j.version>
+        <apdu4j.version>26.11.29-SNAPSHOT</apdu4j.version>
     </properties>
+    <distributionManagement>
+        <repository>
+            <id>javacard-pro</id>
+            <url>m2ssh://mvn@mvn.javacard.pro</url>
+        </repository>
+    </distributionManagement>
     <repositories>
         <repository>
             <id>javacard-pro</id>
-            <url>https://mvn.javacard.pro/maven/</url>
+            <url>https://mvn.javacard.pro/public/</url>
+        </repository>
+        <repository>
+            <id>javacard-pro-snapshots</id>
+            <url>https://mvn.javacard.pro/public-snapshots/</url>
         </repository>
     </repositories>
+    <pluginRepositories>
+        <pluginRepository>
+            <id>javacard-pro</id>
+            <url>https://mvn.javacard.pro/public/</url>
+        </pluginRepository>
+    </pluginRepositories>
     <modules>
         <module>common</module>
         <module>transports</module>
         <module>tool</module>
     </modules>
     <build>
+        <extensions>
+            <extension>
+                <groupId>pro.javacard.maven</groupId>
+                <artifactId>m2ssh</artifactId>
+                <version>26.09.07</version>
+            </extension>
+        </extensions>
         <defaultGoal>clean verify</defaultGoal>
         <plugins>
             <plugin>
@@ -129,21 +152,6 @@
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>com.github.martinpaljak</groupId>
-                <artifactId>apdu4j-core</artifactId>
-                <version>${apdu4j.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.github.martinpaljak</groupId>
-                <artifactId>apdu4j-pcsc</artifactId>
-                <version>${apdu4j.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.github.martinpaljak</groupId>
-                <artifactId>globalplatformpro</artifactId>
-                <version>26.06.04</version>
-            </dependency>
-            <dependency>
                 <groupId>net.java.dev.jna</groupId>
                 <artifactId>jna-platform-jpms</artifactId>
                 <version>5.19.1</version>
@@ -177,6 +185,21 @@
                 <groupId>org.testng</groupId>
                 <artifactId>testng</artifactId>
                 <version>7.12.0</version>
+            </dependency>
+            <dependency>
+                <groupId>pro.javacard</groupId>
+                <artifactId>apdu4j-core</artifactId>
+                <version>${apdu4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>pro.javacard</groupId>
+                <artifactId>apdu4j-pcsc</artifactId>
+                <version>${apdu4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>pro.javacard</groupId>
+                <artifactId>globalplatformpro</artifactId>
+                <version>26.11.29-SNAPSHOT</version>
             </dependency>
             <dependency>
                 <groupId>tools.jackson.dataformat</groupId>

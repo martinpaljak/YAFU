@@ -3,7 +3,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.github.martinpaljak</groupId>
+        <groupId>pro.javacard</groupId>
         <artifactId>fido2-toolbox</artifactId>
         <version>26.12.07-SNAPSHOT</version>
     </parent>
@@ -12,7 +12,7 @@
     <description>FIDO2/U2F/CTAP2 common</description>
     <dependencies>
         <dependency>
-            <groupId>com.github.martinpaljak</groupId>
+            <groupId>pro.javacard</groupId>
             <artifactId>apdu4j-core</artifactId>
         </dependency>
         <dependency>

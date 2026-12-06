@@ -25,15 +25,15 @@ jobs:
           java-version: 21
           distribution: zulu
           cache: maven
-      - name: Compile and verify
-        run: ./mvnw -P exe -U -B -T1C verify
-      - name: Deploy
+      - name: Set up publishing
         if: github.event_name != 'pull_request'
-        uses: martinpaljak/maven-ssh-deploy@v1
+        uses: martinpaljak/maven-ssh-deploy@v2
         with:
-          user: mvn@mvn.javacard.pro
+          host: mvn.javacard.pro
           key: ${{ secrets.SSH_KEY }}
-          host_fp: SHA256:auiF3nHWvDmvq2stDl+QEECCqMcDp+FY1/bDRnvxpRw
+          fingerprint: SHA256:auiF3nHWvDmvq2stDl+QEECCqMcDp+FY1/bDRnvxpRw
+      - name: Build and deploy
+        run: ./mvnw -P exe -U -B -T1C deploy -Dmaven.deploy.skip=${{ github.event_name == 'pull_request' }}
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         id: create_release
