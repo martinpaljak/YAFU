@@ -81,9 +81,6 @@
                             </transformers>
                             <artifactSet>
                                 <excludes>
-                                    <exclude>org.bouncycastle:bcpkix-jdk18on:</exclude>
-                                    <exclude>org.bouncycastle:bcprov-jdk18on:</exclude>
-                                    <exclude>org.bouncycastle:bcutil-jdk18on:</exclude>
                                     <exclude>net.java.dev.jna:jna-jpms:</exclude>
                                 </excludes>
                             </artifactSet>
