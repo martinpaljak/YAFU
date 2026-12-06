@@ -53,7 +53,7 @@ public abstract class ISO7816Transport implements CTAP2Transport {
             List<byte[]> chunks = split(cmd, LC_SHORT);
             for (int i = 0; i < chunks.size(); i++) {
                 int cla = i == chunks.size() - 1 ? CLA_PROPRIETARY : CLA_PROPRIETARY_CHAINING;
-                CommandAPDU chunkCommand = new CommandAPDU(cla, INS_NFCCTAP_MSG, NONE, NONE, chunks.get(0), LE_SHORT);
+                CommandAPDU chunkCommand = new CommandAPDU(cla, INS_NFCCTAP_MSG, NONE, NONE, chunks.get(i), LE_SHORT);
                 response = new ResponseAPDU(transmit(chunkCommand.getBytes()));
                 if (i != chunks.size() - 1)
                     check(response, SW_OK);
