@@ -1,5 +1,6 @@
 package pro.javacard.fido2.common;
 
+import pro.javacard.fido2.common.enums.CTAP2Command;
 import tools.jackson.dataformat.cbor.CBORGenerator;
 
 import java.io.ByteArrayOutputStream;
@@ -9,7 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static pro.javacard.fido2.common.CTAP2Enums.MakeCredentialCommandParameter;
+import pro.javacard.fido2.common.enums.MakeCredentialCommandParameter;
 
 public class MakeCredentialCommand {
     byte[] clientDataHash;
@@ -200,7 +201,7 @@ public class MakeCredentialCommand {
             generator.writeEndObject();
 
             generator.close();
-            return CTAP2ProtocolHelpers.ctap2command(CTAP2Enums.Command.authenticatorMakeCredential, result.toByteArray());
+            return CTAP2ProtocolHelpers.ctap2command(CTAP2Command.authenticatorMakeCredential, result.toByteArray());
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

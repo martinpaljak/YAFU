@@ -1,5 +1,6 @@
 package pro.javacard.fido2.transports;
 
+import pro.javacard.fido2.common.enums.CTAP2Command;
 import apdu4j.core.CommandAPDU;
 import apdu4j.core.ResponseAPDU;
 import tools.jackson.databind.node.ObjectNode;
@@ -111,7 +112,7 @@ public abstract class ISO7816Transport implements CTAP2Transport {
             }
 
             // Check for FIDO2
-            byte[] cmd = ctap2command(CTAP2Enums.Command.authenticatorGetInfo, new byte[0]);
+            byte[] cmd = ctap2command(CTAP2Command.authenticatorGetInfo, new byte[0]);
             ObjectNode deviceInfo = ctap2(cmd, this);
             deviceInfo.get("versions").forEach(v -> versions.add(CTAPVersion.valueOf(v.asString())));
             logger.info("Found device with support for {}", versions);

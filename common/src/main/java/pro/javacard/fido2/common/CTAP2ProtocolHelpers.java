@@ -1,5 +1,16 @@
 package pro.javacard.fido2.common;
 
+import pro.javacard.fido2.common.enums.CTAP2Command;
+import pro.javacard.fido2.common.enums.CTAP2Error;
+import pro.javacard.fido2.common.enums.ClientPINCommandParameter;
+import pro.javacard.fido2.common.enums.ClientPINResponseParameter;
+import pro.javacard.fido2.common.enums.CredentialManagementPreCommandParameter;
+import pro.javacard.fido2.common.enums.CredentialManagementPreResponseParameter;
+import pro.javacard.fido2.common.enums.GetAssertionCommandParameter;
+import pro.javacard.fido2.common.enums.GetAssertionResponseParameter;
+import pro.javacard.fido2.common.enums.GetInfoResponseParameter;
+import pro.javacard.fido2.common.enums.MakeCredentialCommandParameter;
+import pro.javacard.fido2.common.enums.MakeCredentialResponseParameter;
 import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -24,8 +35,8 @@ import java.security.PublicKey;
 import java.util.*;
 import java.util.function.Function;
 
-import static pro.javacard.fido2.common.CTAP2Enums.Error.CTAP1_ERR_SUCCESS;
-import static pro.javacard.fido2.common.CTAP2Enums.Error.valueOf;
+import static pro.javacard.fido2.common.enums.CTAP2Error.CTAP1_ERR_SUCCESS;
+import static pro.javacard.fido2.common.enums.CTAP2Error.valueOf;
 import static pro.javacard.fido2.common.CryptoUtils.concatenate;
 
 @SuppressWarnings({"deprecation", "rawtypes"})
@@ -72,22 +83,22 @@ public class CTAP2ProtocolHelpers {
     }
 
     // Response parsing helpers
-    public static CTAP2Enums.Error status(byte[] response) {
-        return CTAP2Enums.Error.valueOf(response[0]).orElseThrow(() -> new RuntimeException("Unknown status: " + response[0]));
+    public static CTAP2Error status(byte[] response) {
+        return CTAP2Error.valueOf(response[0]).orElseThrow(() -> new RuntimeException("Unknown status: " + response[0]));
     }
 
     public static ObjectNode payload(byte[] response) {
-        CTAP2Enums.Error status = status(response);
+        CTAP2Error status = status(response);
         if (status != CTAP1_ERR_SUCCESS)
             throw new RuntimeException("Response is not success: " + status);
         return (ObjectNode) cborMapper.readTree(Arrays.copyOfRange(response, 1, response.length));
     }
 
-    public static byte[] ctap2command(CTAP2Enums.Command command, byte[] payload) {
+    public static byte[] ctap2command(CTAP2Command command, byte[] payload) {
         return concatenate(new byte[]{command.cmd}, payload);
     }
 
-    public static byte[] ctap2command(CTAP2Enums.Command command, Map<Object, Object> payload) {
+    public static byte[] ctap2command(CTAP2Command command, Map<Object, Object> payload) {
         return ctap2command(command, cborMapper.writeValueAsBytes(payload));
     }
 
@@ -104,21 +115,21 @@ public class CTAP2ProtocolHelpers {
         return fresh;
     }
 
-    public static ObjectNode cbor2object(CTAP2Enums.Command command, byte[] cbor_response) {
+    public static ObjectNode cbor2object(CTAP2Command command, byte[] cbor_response) {
         if (cbor_response.length > 1) {
             ObjectNode cborRespopnse = (ObjectNode) cborMapper.readTree(cbor_response);
 
             switch (command) {
                 case authenticatorGetInfo:
-                    return translateKeys(CTAP2Enums.GetInfoResponseParameter::valueOf, cborRespopnse);
+                    return translateKeys(GetInfoResponseParameter::valueOf, cborRespopnse);
                 case authenticatorMakeCredential:
-                    return translateKeys(CTAP2Enums.MakeCredentialResponseParameter::valueOf, cborRespopnse);
+                    return translateKeys(MakeCredentialResponseParameter::valueOf, cborRespopnse);
                 case authenticatorGetAssertion:
-                    return translateKeys(CTAP2Enums.GetAssertionResponseParameter::valueOf, cborRespopnse);
+                    return translateKeys(GetAssertionResponseParameter::valueOf, cborRespopnse);
                 case authenticatorClientPIN:
-                    return translateKeys(CTAP2Enums.ClientPINResponseParameter::valueOf, cborRespopnse);
+                    return translateKeys(ClientPINResponseParameter::valueOf, cborRespopnse);
                 case authenticatorCredentialManagementPre:
-                    return translateKeys(CTAP2Enums.CredentialManagementPreResponseParameter::valueOf, cborRespopnse);
+                    return translateKeys(CredentialManagementPreResponseParameter::valueOf, cborRespopnse);
                 default:
                     return cborRespopnse;
             }
@@ -128,7 +139,7 @@ public class CTAP2ProtocolHelpers {
     // Send a command and translate returned structure into string keys. Throws on all errors
     public static ObjectNode ctap2(byte[] cmd, CTAP2Transport transport) {
 
-        CTAP2Enums.Command command = CTAP2Enums.Command.valueOf(cmd[0]).orElseThrow();
+        CTAP2Command command = CTAP2Command.valueOf(cmd[0]).orElseThrow();
 
         byte[] respopnse = ctap2raw(cmd, transport);
 
@@ -142,7 +153,7 @@ public class CTAP2ProtocolHelpers {
     // Nice logger for CTAP2 commands and responses
     public static byte[] ctap2raw(byte[] cmd, CTAP2Transport transport) {
         try {
-            CTAP2Enums.Command command = CTAP2Enums.Command.valueOf(cmd[0]).orElseThrow(() -> new IllegalArgumentException("Unknown command " + cmd[0]));
+            CTAP2Command command = CTAP2Command.valueOf(cmd[0]).orElseThrow(() -> new IllegalArgumentException("Unknown command " + cmd[0]));
 
             if (protocolDebug != null)
                 protocolDebug.println(">> " + command.name());
@@ -154,16 +165,16 @@ public class CTAP2ProtocolHelpers {
 
                 switch (command) {
                     case authenticatorMakeCredential:
-                        stringifiedCommand = printifyObject(CTAP2Enums.MakeCredentialCommandParameter::valueOf, parsedCommand);
+                        stringifiedCommand = printifyObject(MakeCredentialCommandParameter::valueOf, parsedCommand);
                         break;
                     case authenticatorGetAssertion:
-                        stringifiedCommand = printifyObject(CTAP2Enums.GetAssertionCommandParameter::valueOf, parsedCommand);
+                        stringifiedCommand = printifyObject(GetAssertionCommandParameter::valueOf, parsedCommand);
                         break;
                     case authenticatorClientPIN:
-                        stringifiedCommand = printifyObject(CTAP2Enums.ClientPINCommandParameter::valueOf, parsedCommand);
+                        stringifiedCommand = printifyObject(ClientPINCommandParameter::valueOf, parsedCommand);
                         break;
                     case authenticatorCredentialManagementPre:
-                        stringifiedCommand = printifyObject(CTAP2Enums.CredentialManagementPreCommandParameter::valueOf, parsedCommand);
+                        stringifiedCommand = printifyObject(CredentialManagementPreCommandParameter::valueOf, parsedCommand);
                         break;
                     default:
                         stringifiedCommand = (ObjectNode) hexify(parsedCommand);
@@ -172,7 +183,7 @@ public class CTAP2ProtocolHelpers {
                 protocolDebug.println(pretty.writeValueAsString(stringifiedCommand));
             }
             byte[] response = transport.transmitCBOR(cmd);
-            CTAP2Enums.Error err = valueOf(response[0]).orElseThrow(() -> new CTAPProtocolError("Unknown status " + response[0]));
+            CTAP2Error err = valueOf(response[0]).orElseThrow(() -> new CTAPProtocolError("Unknown status " + response[0]));
             if (protocolDebug != null)
                 protocolDebug.println("<< " + err.name());
             byte[] cbor = Arrays.copyOfRange(response, 1, response.length);
@@ -181,19 +192,19 @@ public class CTAP2ProtocolHelpers {
                 ObjectNode stringifiedResponse;
                 switch (command) {
                     case authenticatorGetInfo:
-                        stringifiedResponse = printifyObject(CTAP2Enums.GetInfoResponseParameter::valueOf, cborRespopnse);
+                        stringifiedResponse = printifyObject(GetInfoResponseParameter::valueOf, cborRespopnse);
                         break;
                     case authenticatorMakeCredential:
-                        stringifiedResponse = printifyObject(CTAP2Enums.MakeCredentialResponseParameter::valueOf, cborRespopnse);
+                        stringifiedResponse = printifyObject(MakeCredentialResponseParameter::valueOf, cborRespopnse);
                         break;
                     case authenticatorGetAssertion:
-                        stringifiedResponse = printifyObject(CTAP2Enums.GetAssertionResponseParameter::valueOf, cborRespopnse);
+                        stringifiedResponse = printifyObject(GetAssertionResponseParameter::valueOf, cborRespopnse);
                         break;
                     case authenticatorClientPIN:
-                        stringifiedResponse = printifyObject(CTAP2Enums.ClientPINResponseParameter::valueOf, cborRespopnse);
+                        stringifiedResponse = printifyObject(ClientPINResponseParameter::valueOf, cborRespopnse);
                         break;
                     case authenticatorCredentialManagementPre:
-                        stringifiedResponse = printifyObject(CTAP2Enums.CredentialManagementPreResponseParameter::valueOf, cborRespopnse);
+                        stringifiedResponse = printifyObject(CredentialManagementPreResponseParameter::valueOf, cborRespopnse);
                         break;
                     default:
                         stringifiedResponse = (ObjectNode) hexify(cborRespopnse);
@@ -224,10 +235,10 @@ public class CTAP2ProtocolHelpers {
         Map<String, byte[]> rpList = new LinkedHashMap<>();
         cmd = CredentialManagementCommand.getRPs().withPinToken(pinToken);
         response = ctap2(cmd.build(), transport);
-        int rp_count = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.totalRPs.name()).asInt();
+        int rp_count = response.get(CredentialManagementPreResponseParameter.totalRPs.name()).asInt();
         while (rp_count > 0) {
-            String rpId = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.rp.name()).get("id").asString();
-            byte[] hash = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.rpIDHash.name()).binaryValue();
+            String rpId = response.get(CredentialManagementPreResponseParameter.rp.name()).get("id").asString();
+            byte[] hash = response.get(CredentialManagementPreResponseParameter.rpIDHash.name()).binaryValue();
             rpList.put(rpId, hash);
             rp_count--;
             if (rp_count > 0)
@@ -238,15 +249,15 @@ public class CTAP2ProtocolHelpers {
         for (Map.Entry<String, byte[]> rpListEntry : rpList.entrySet()) {
             cmd = CredentialManagementCommand.getCredentials(rpListEntry.getValue()).withPinToken(pinToken);
             response = ctap2(cmd.build(), transport);
-            int cred_count = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.totalCredentials.name()).asInt();
+            int cred_count = response.get(CredentialManagementPreResponseParameter.totalCredentials.name()).asInt();
             while (cred_count > 0) {
-                String userName = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.user.name()).get("name").asString();
-                byte[] userId = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.user.name()).get("id").binaryValue();
-                byte[] credentialID = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.credentialID.name()).get("id").binaryValue();
-                COSEPublicKey publicKey = COSEPublicKey.fromParsedNode(response.get(CTAP2Enums.CredentialManagementPreResponseParameter.publicKey.name()));
+                String userName = response.get(CredentialManagementPreResponseParameter.user.name()).get("name").asString();
+                byte[] userId = response.get(CredentialManagementPreResponseParameter.user.name()).get("id").binaryValue();
+                byte[] credentialID = response.get(CredentialManagementPreResponseParameter.credentialID.name()).get("id").binaryValue();
+                COSEPublicKey publicKey = COSEPublicKey.fromParsedNode(response.get(CredentialManagementPreResponseParameter.publicKey.name()));
                 Map<String, Object> options = new HashMap<>();
-                if (response.has(CTAP2Enums.CredentialManagementPreResponseParameter.credProtect.name())) {
-                    options.put(CTAP2Enums.CredentialManagementPreResponseParameter.credProtect.name(), response.get(CTAP2Enums.CredentialManagementPreResponseParameter.credProtect.name()).asInt());
+                if (response.has(CredentialManagementPreResponseParameter.credProtect.name())) {
+                    options.put(CredentialManagementPreResponseParameter.credProtect.name(), response.get(CredentialManagementPreResponseParameter.credProtect.name()).asInt());
                 }
 
                 credentials.add(new FIDOCredential(userName, userId, rpListEntry.getKey(), rpListEntry.getValue(), credentialID, publicKey, options));

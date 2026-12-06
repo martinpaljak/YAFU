@@ -1,5 +1,6 @@
 package pro.javacard.fido2.common;
 
+import pro.javacard.fido2.common.enums.ClientPINCommandSubCommand;
 import apdu4j.core.CommandAPDU;
 
 import java.nio.charset.StandardCharsets;
@@ -31,7 +32,7 @@ public final class CTAP2Commands {
 
         return new ClientPINCommand()
                 .withProtocol(1)
-                .withSubCommand(CTAP2Enums.ClientPINCommandSubCommand.setPIN.value())
+                .withSubCommand(ClientPINCommandSubCommand.setPIN.value())
                 .withHostKey((ECPublicKey) hostEphemeral.getPublic())
                 .withNewPinEnc(newPinEnc)
                 .withPinAuth(pinAuth)
@@ -56,7 +57,7 @@ public final class CTAP2Commands {
 
         return new ClientPINCommand()
                 .withProtocol(1)
-                .withSubCommand(CTAP2Enums.ClientPINCommandSubCommand.changePIN.value())
+                .withSubCommand(ClientPINCommandSubCommand.changePIN.value())
                 .withHostKey((ECPublicKey) hostEphemeral.getPublic())
                 .withNewPinEnc(newPinEnc)
                 .withPinHashEnc(pinHashEnc)
@@ -72,7 +73,7 @@ public final class CTAP2Commands {
 
         return new ClientPINCommand()
                 .withProtocol(1)
-                .withSubCommand(CTAP2Enums.ClientPINCommandSubCommand.getPINToken.value())
+                .withSubCommand(ClientPINCommandSubCommand.getPINToken.value())
                 .withHostKey((ECPublicKey) hostEphemeral.getPublic())
                 .withPinHashEnc(pinHashEnc)
                 .build();

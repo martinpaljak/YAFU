@@ -1,5 +1,7 @@
 package pro.javacard.fido2.common;
 
+import pro.javacard.fido2.common.enums.CTAP2Command;
+import pro.javacard.fido2.common.enums.GetAssertionCommandParameter;
 import tools.jackson.dataformat.cbor.CBORGenerator;
 
 import java.io.ByteArrayOutputStream;
@@ -80,14 +82,14 @@ public class GetAssertionCommand {
             if (options.size() > 0) numElements++;
             generator.writeStartObject(null, numElements);
 
-            generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.rpId.value());
+            generator.writePropertyId(GetAssertionCommandParameter.rpId.value());
             generator.writeString(origin);
 
-            generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.clientDataHash.value());
+            generator.writePropertyId(GetAssertionCommandParameter.clientDataHash.value());
             generator.writeBinary(clientDataHash);
 
             if (allowList.size() > 0) {
-                generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.allowList.value());
+                generator.writePropertyId(GetAssertionCommandParameter.allowList.value());
                 generator.writeStartArray(null, allowList.size());
                 for (byte[] credential : allowList) {
                     generator.writeStartObject(null, 2);
@@ -101,7 +103,7 @@ public class GetAssertionCommand {
             }
 
             if (extensions.size() > 0) {
-                generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.extensions.value());
+                generator.writePropertyId(GetAssertionCommandParameter.extensions.value());
                 generator.writeStartObject(null, extensions.size());
                 for (CTAP2Extension entry : extensions) {
                     entry.serializeGetAssertionCBOR(generator);
@@ -110,7 +112,7 @@ public class GetAssertionCommand {
             }
 
             if (options.size() > 0) {
-                generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.options.value());
+                generator.writePropertyId(GetAssertionCommandParameter.options.value());
                 generator.writeStartObject(null, options.size());
                 for (Map.Entry<String, Boolean> entry : options.entrySet()) {
                     generator.writeName(entry.getKey());
@@ -120,19 +122,19 @@ public class GetAssertionCommand {
             }
 
             if (pinAuth != null) {
-                generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.pinAuth.value());
+                generator.writePropertyId(GetAssertionCommandParameter.pinAuth.value());
                 generator.writeBinary(pinAuth);
             }
 
             if (pinProtocol != -1) {
-                generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.pinProtocol.value());
+                generator.writePropertyId(GetAssertionCommandParameter.pinProtocol.value());
                 generator.writeNumber(pinProtocol);
             }
 
             generator.writeEndObject();
 
             generator.close();
-            return CTAP2ProtocolHelpers.ctap2command(CTAP2Enums.Command.authenticatorGetAssertion, result.toByteArray());
+            return CTAP2ProtocolHelpers.ctap2command(CTAP2Command.authenticatorGetAssertion, result.toByteArray());
         } catch (IOException e) {
             throw new RuntimeException(e);
         }

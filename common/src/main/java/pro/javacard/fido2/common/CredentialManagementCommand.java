@@ -1,5 +1,6 @@
 package pro.javacard.fido2.common;
 
+import pro.javacard.fido2.common.enums.CTAP2Command;
 import tools.jackson.dataformat.cbor.CBORGenerator;
 
 import java.io.ByteArrayOutputStream;
@@ -146,7 +147,7 @@ public class CredentialManagementCommand {
                 cborGenerator.writeBinary(pinAuth);
             }
         }
-        return CTAP2ProtocolHelpers.ctap2command(CTAP2Enums.Command.authenticatorCredentialManagementPre, byteArrayOutputStream.toByteArray());
+        return CTAP2ProtocolHelpers.ctap2command(CTAP2Command.authenticatorCredentialManagementPre, byteArrayOutputStream.toByteArray());
     }
 
     public byte[] getAuthParameter() {

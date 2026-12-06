@@ -1,5 +1,7 @@
 package pro.javacard.fido2.cli;
 
+import pro.javacard.fido2.common.enums.CTAP2Command;
+import pro.javacard.fido2.common.enums.GetAssertionResponseParameter;
 import apdu4j.core.ResponseAPDU;
 import tools.jackson.core.json.JsonReadFeature;
 import tools.jackson.databind.JsonNode;
@@ -279,7 +281,7 @@ public final class FIDOTool extends CommandLineInterface {
                 }
                 // Always fetch device info
                 if (metadata.getTransportVersions().contains(CTAPVersion.FIDO_2_0)) {
-                    byte[] cmd = ctap2command(CTAP2Enums.Command.authenticatorGetInfo, new byte[0]);
+                    byte[] cmd = ctap2command(CTAP2Command.authenticatorGetInfo, new byte[0]);
                     deviceInfo = ctap2(cmd, transport);
                     // But only show it when explicitly asked
                     if (options.has(OPT_GET_INFO)) {
@@ -319,7 +321,7 @@ public final class FIDOTool extends CommandLineInterface {
                         System.err.println("U2F devices can not be reset");
                         exitWith(1);
                     } else {
-                        ctap2(ctap2command(CTAP2Enums.Command.authenticatorReset, new byte[0]), transport);
+                        ctap2(ctap2command(CTAP2Command.authenticatorReset, new byte[0]), transport);
                     }
                 } else if (options.has(OPT_CHANGE_PIN)) {
                     ctap2(CTAP2Commands.make_changePIN(options.valueOf(OPT_PIN), options.valueOf(OPT_CHANGE_PIN), deviceKey, ephemeral), transport);
@@ -412,7 +414,7 @@ public final class FIDOTool extends CommandLineInterface {
                         byte[] u2f = U2FProtocolHelpers.presenceOrTimeout(transport, command, TIMEOUT, new CLICallbacks());
                         u2f = U2FProtocolHelpers.checkSuccess(u2f);
                         byte[] cbor = U2FRegister.toCBOR(makeCredentialCommand, u2f);
-                        resp = CTAP2ProtocolHelpers.cbor2object(CTAP2Enums.Command.authenticatorMakeCredential, cbor);
+                        resp = CTAP2ProtocolHelpers.cbor2object(CTAP2Command.authenticatorMakeCredential, cbor);
                     } else {
                         // Construct command
                         byte[] cmd = makeCredentialCommand.build();
@@ -517,7 +519,7 @@ public final class FIDOTool extends CommandLineInterface {
                         }
                         u2f = U2FProtocolHelpers.checkSuccess(u2f);
                         byte[] cbor = U2FAuthenticate.toCBOR(getAssertionCommand, u2f);
-                        resp = CTAP2ProtocolHelpers.cbor2object(CTAP2Enums.Command.authenticatorGetAssertion, cbor);
+                        resp = CTAP2ProtocolHelpers.cbor2object(CTAP2Command.authenticatorGetAssertion, cbor);
                     } else {
                         // Construct command
                         byte[] cmd = getAssertionCommand.build();
@@ -526,7 +528,7 @@ public final class FIDOTool extends CommandLineInterface {
                     }
 
                     byte[] authData = resp.get("authData").binaryValue();
-                    byte[] signature = resp.get(CTAP2Enums.GetAssertionResponseParameter.signature.name()).binaryValue();
+                    byte[] signature = resp.get(GetAssertionResponseParameter.signature.name()).binaryValue();
 
                     AuthenticatorData authenticatorData = AuthenticatorData.fromBytes(authData);
                     System.out.println("Authenticator data: \n" + pretty(hexify(authenticatorData.toJSON())));
@@ -560,7 +562,7 @@ public final class FIDOTool extends CommandLineInterface {
         System.out.println("CBOR >>>\n" + mapper.writerWithDefaultPrettyPrinter().writeValueAsString(hexify(msg)));
         byte[] payload = cborMapper.writeValueAsBytes(msg);
 
-        ObjectNode resp = ctap2(ctap2command(CTAP2Enums.Command.vendorCBOR, payload), transport);
+        ObjectNode resp = ctap2(ctap2command(CTAP2Command.vendorCBOR, payload), transport);
         System.out.println("CBOR <<<\n" + mapper.writerWithDefaultPrettyPrinter().writeValueAsString(hexify(resp)));
         return resp;
     }

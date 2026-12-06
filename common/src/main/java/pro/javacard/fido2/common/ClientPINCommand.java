@@ -1,5 +1,8 @@
 package pro.javacard.fido2.common;
 
+import pro.javacard.fido2.common.enums.CTAP2Command;
+import pro.javacard.fido2.common.enums.ClientPINCommandParameter;
+import pro.javacard.fido2.common.enums.ClientPINCommandSubCommand;
 import tools.jackson.dataformat.cbor.CBORGenerator;
 
 import java.io.ByteArrayOutputStream;
@@ -46,11 +49,11 @@ public class ClientPINCommand {
     }
 
     public static ClientPINCommand getRetriesV1() {
-        return new ClientPINCommand().withProtocol(1).withSubCommand(CTAP2Enums.ClientPINCommandSubCommand.getReries.value());
+        return new ClientPINCommand().withProtocol(1).withSubCommand(ClientPINCommandSubCommand.getReries.value());
     }
 
     public static ClientPINCommand getKeyAgreementV1() {
-        return new ClientPINCommand().withProtocol(1).withSubCommand(CTAP2Enums.ClientPINCommandSubCommand.getKeyAgreement.value());
+        return new ClientPINCommand().withProtocol(1).withSubCommand(ClientPINCommandSubCommand.getKeyAgreement.value());
     }
 
     public byte[] build() {
@@ -70,27 +73,27 @@ public class ClientPINCommand {
                 numItems++;
 
             cborGenerator.writeStartObject(null, numItems);
-            cborGenerator.writePropertyId(CTAP2Enums.ClientPINCommandParameter.pinProtocol.value());
+            cborGenerator.writePropertyId(ClientPINCommandParameter.pinProtocol.value());
             cborGenerator.writeNumber(1);
-            cborGenerator.writePropertyId(CTAP2Enums.ClientPINCommandParameter.subCommand.value());
+            cborGenerator.writePropertyId(ClientPINCommandParameter.subCommand.value());
             cborGenerator.writeNumber(subCommand);
             if (keyAgreementKey != null) {
-                cborGenerator.writePropertyId(CTAP2Enums.ClientPINCommandParameter.keyAgreement.value());
+                cborGenerator.writePropertyId(ClientPINCommandParameter.keyAgreement.value());
                 P256.pubkey2cbor(keyAgreementKey, cborGenerator, COSEPublicKey.ECDH_ES_HKDF_256);
             }
             if (pinAuth != null) {
-                cborGenerator.writePropertyId(CTAP2Enums.ClientPINCommandParameter.pinAuth.value());
+                cborGenerator.writePropertyId(ClientPINCommandParameter.pinAuth.value());
                 cborGenerator.writeBinary(pinAuth);
             }
             if (newPinEnc != null) {
-                cborGenerator.writePropertyId(CTAP2Enums.ClientPINCommandParameter.newPinEnc.value());
+                cborGenerator.writePropertyId(ClientPINCommandParameter.newPinEnc.value());
                 cborGenerator.writeBinary(newPinEnc);
             }
             if (pinHashEnc != null) {
-                cborGenerator.writePropertyId(CTAP2Enums.ClientPINCommandParameter.pinHashEnc.value());
+                cborGenerator.writePropertyId(ClientPINCommandParameter.pinHashEnc.value());
                 cborGenerator.writeBinary(pinHashEnc);
             }
         }
-        return CTAP2ProtocolHelpers.ctap2command(CTAP2Enums.Command.authenticatorClientPIN, byteArrayOutputStream.toByteArray());
+        return CTAP2ProtocolHelpers.ctap2command(CTAP2Command.authenticatorClientPIN, byteArrayOutputStream.toByteArray());
     }
 }
