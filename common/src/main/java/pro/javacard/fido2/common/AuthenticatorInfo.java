@@ -10,11 +10,13 @@ import java.util.Map;
 import java.util.Optional;
 
 // What authenticatorGetInfo told about the device: parsed once, so that nobody else reads the response
-public record AuthenticatorInfo(List<String> versions, Map<String, Boolean> options, List<Integer> pinUvAuthProtocols) {
+public record AuthenticatorInfo(List<String> versions, Map<String, Boolean> options, List<Integer> pinUvAuthProtocols,
+                                Optional<List<Integer>> authenticatorConfigCommands) {
     public AuthenticatorInfo {
         versions = List.copyOf(versions);
         options = Map.copyOf(options);
         pinUvAuthProtocols = List.copyOf(pinUvAuthProtocols);
+        authenticatorConfigCommands = authenticatorConfigCommands.map(List::copyOf);
     }
 
     // From the response with named keys, as ctap2() returns it
@@ -25,7 +27,11 @@ public record AuthenticatorInfo(List<String> versions, Map<String, Boolean> opti
         info.path(GetInfoResponseParameter.options.name()).properties().forEach(e -> options.put(e.getKey(), e.getValue().asBoolean()));
         var protocols = new ArrayList<Integer>();
         info.path(GetInfoResponseParameter.pinUvAuthProtocols.name()).forEach(n -> protocols.add(n.asInt()));
-        return new AuthenticatorInfo(versions, options, protocols);
+        // Absent on devices before CTAP 2.3
+        var listed = info.path(GetInfoResponseParameter.authenticatorConfigCommands.name());
+        var config = new ArrayList<Integer>();
+        listed.forEach(n -> config.add(n.asInt()));
+        return new AuthenticatorInfo(versions, options, protocols, listed.isMissingNode() ? Optional.empty() : Optional.of(config));
     }
 
     public boolean has(CTAPVersion version) {

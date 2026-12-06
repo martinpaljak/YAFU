@@ -1,5 +1,7 @@
 package pro.javacard.fido2.common;
 
+import pro.javacard.fido2.common.enums.CTAP2Command;
+
 import javax.crypto.Cipher;
 import javax.crypto.KeyAgreement;
 import javax.crypto.Mac;
@@ -11,6 +13,8 @@ import java.security.MessageDigest;
 import java.security.interfaces.ECPublicKey;
 import java.util.Arrays;
 
+import static pro.javacard.fido2.common.CryptoUtils.concatenate;
+
 // PIN protocol implementation helpers
 public final class PINProtocols {
     // PIN/UV auth protocol one
@@ -19,7 +23,16 @@ public final class PINProtocols {
     public static final int V2 = 2;
     // AES block size, also the IV length
     public static final int AES_BLOCK = 16;
+    // pinUvAuthParam message of authenticatorConfig and largeBlobs starts with 32 bytes of 0xFF
+    static final int AUTH_PREFIX_LENGTH = 32;
+    static final byte AUTH_PREFIX_BYTE = (byte) 0xFF;
 
+    // 32 x 0xFF || command || rest
+    public static byte[] auth_message(CTAP2Command command, byte[] rest) {
+        var prefix = new byte[AUTH_PREFIX_LENGTH];
+        Arrays.fill(prefix, AUTH_PREFIX_BYTE);
+        return concatenate(prefix, new byte[]{command.cmd}, rest);
+    }
 
     public static byte[] pad00(byte[] text, int blocksize) {
         int total = (text.length / blocksize + 1) * blocksize;

@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 abstract class CommandLineInterface {
     static final String VERSION = Optional.ofNullable(CommandLineInterface.class.getPackage().getImplementationVersion()).orElse("development");
@@ -45,6 +46,11 @@ abstract class CommandLineInterface {
     // Credential Management
     protected static OptionSpec<Void> OPT_LIST_CREDENTIALS = parser.acceptsAll(Arrays.asList("l", "list-credentials"), "List credentials (pre)");
     protected static OptionSpec<String> OPT_DELETE = parser.acceptsAll(Arrays.asList("D", "delete"), "Delete credential (pre)").withRequiredArg().describedAs("user@domain|credential");
+
+    // Authenticator configuration
+    protected static OptionSpec<Void> OPT_ENABLE_EA = parser.acceptsAll(Arrays.asList("enable-ea"), "Enable enterprise attestation");
+    protected static OptionSpec<Void> OPT_TOGGLE_ALWAYS_UV = parser.acceptsAll(Arrays.asList("toggle-always-uv"), "Toggle alwaysUv");
+    protected static OptionSpec<Integer> OPT_MIN_PIN_LENGTH = parser.acceptsAll(Arrays.asList("min-pin-length"), "Set minimum PIN length").withRequiredArg().ofType(Integer.class).describedAs("length");
 
     // CTAP2/CTAP2 commands
     protected static OptionSpec<Void> OPT_GET_INFO = parser.acceptsAll(Arrays.asList("i", "info"), "Get info (FIDO2)");
@@ -147,7 +153,16 @@ abstract class CommandLineInterface {
     }
 
     static boolean requiresPIN(OptionSet options) {
-        return options.has(OPT_CHANGE_PIN) || options.has(OPT_LIST_CREDENTIALS) ||  options.has(OPT_DELETE) || options.has(OPT_REGISTER) || options.has(OPT_AUTHENTICATE);
+        return Stream.of(
+                OPT_CHANGE_PIN,
+                OPT_LIST_CREDENTIALS,
+                OPT_DELETE,
+                OPT_REGISTER,
+                OPT_AUTHENTICATE,
+                OPT_ENABLE_EA,
+                OPT_TOGGLE_ALWAYS_UV,
+                OPT_MIN_PIN_LENGTH
+        ).anyMatch(options::has);
     }
 
     static boolean noAction(OptionSet options) {

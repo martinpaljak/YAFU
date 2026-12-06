@@ -4,6 +4,7 @@ import pro.javacard.fido2.common.enums.CTAP2Command;
 import pro.javacard.fido2.common.enums.CTAP2Error;
 import pro.javacard.fido2.common.enums.ClientPINCommandParameter;
 import pro.javacard.fido2.common.enums.ClientPINResponseParameter;
+import pro.javacard.fido2.common.enums.ConfigCommandParameter;
 import pro.javacard.fido2.common.enums.CredentialManagementPreCommandParameter;
 import pro.javacard.fido2.common.enums.CredentialManagementPreResponseParameter;
 import pro.javacard.fido2.common.enums.GetAssertionCommandParameter;
@@ -160,6 +161,7 @@ public class CTAP2ProtocolHelpers {
             case authenticatorGetAssertion -> GetAssertionCommandParameter::valueOf;
             case authenticatorClientPIN -> ClientPINCommandParameter::valueOf;
             case authenticatorCredentialManagement, authenticatorCredentialManagementPre -> CredentialManagementPreCommandParameter::valueOf;
+            case authenticatorConfig -> ConfigCommandParameter::valueOf;
             default -> CBORDiag.NO_NAMES;
         };
     }

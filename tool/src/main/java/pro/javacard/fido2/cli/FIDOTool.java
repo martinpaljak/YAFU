@@ -292,6 +292,20 @@ public final class FIDOTool extends CommandLineInterface {
                     }
                 }
 
+                // Refuse authenticatorConfig before asking for a PIN
+                var config = configCommand(options);
+                if (config.isPresent()) {
+                    var sub = config.get().sub();
+                    if (info == null || useU2F(transport, options) || !ConfigCommand.supported(info, sub)) {
+                        System.err.println("Authenticator does not support authenticatorConfig " + sub.name());
+                        exitWith(1);
+                    }
+                    if (PinUvAuth.preferred(info).isEmpty() || info.option("clientPin").isEmpty()) {
+                        System.err.println(sub.name() + " needs a PIN token with the acfg permission, which the authenticator does not offer (no " + PinUvAuth.TOKEN_OPTION + ")");
+                        exitWith(1);
+                    }
+                }
+
                 // Deal with PIN.
                 if (info != null && info.option("clientPin").isPresent() && !useU2F(transport, options)) {
                     if (options.has(OPT_PIN) || requiresPIN(options)) {
@@ -378,6 +392,17 @@ public final class FIDOTool extends CommandLineInterface {
                         CTAP2ProtocolHelpers.ctap2(cmd.build(), transport);
                         System.out.printf("Credential %s deleted%n", Hex.toHexString(credential));
                     }
+                } else if (config.isPresent()) {
+                    var cmd = config.get();
+                    // State before the toggle, from the getInfo fetched above
+                    var alwaysUv = info.option(ConfigCommand.ALWAYS_UV_OPTION).orElse(false);
+                    ctap2(cmd.withPinProtocol(pinProtocol.number()).withPinToken(pinToken).build(), transport);
+                    System.out.println(switch (cmd.sub()) {
+                        case enableEnterpriseAttestation -> "Enterprise attestation enabled";
+                        case toggleAlwaysUv -> "alwaysUv turned " + (alwaysUv ? "off" : "on");
+                        case setMinPINLength -> "Minimum PIN length set to " + options.valueOf(OPT_MIN_PIN_LENGTH);
+                        case vendorPrototype -> "vendorPrototype sent";
+                    });
                 } else if (options.has(OPT_REGISTER)) {
                     MakeCredentialCommand makeCredentialCommand = new MakeCredentialCommand();
 
@@ -653,7 +678,20 @@ public final class FIDOTool extends CommandLineInterface {
             return new TokenScope(ClientPINPermission.ga.v, domain(options.valueOf(OPT_AUTHENTICATE)));
         if (options.has(OPT_LIST_CREDENTIALS) || options.has(OPT_DELETE))
             return new TokenScope(ClientPINPermission.cm.v, null);
+        if (configCommand(options).isPresent())
+            return new TokenScope(ClientPINPermission.acfg.v, null);
         return new TokenScope(0, null);
+    }
+
+    // authenticatorConfig the options ask for, without token and protocol
+    static Optional<ConfigCommand> configCommand(OptionSet options) {
+        if (options.has(OPT_ENABLE_EA))
+            return Optional.of(ConfigCommand.enableEnterpriseAttestation());
+        if (options.has(OPT_TOGGLE_ALWAYS_UV))
+            return Optional.of(ConfigCommand.toggleAlwaysUv());
+        if (options.has(OPT_MIN_PIN_LENGTH))
+            return Optional.of(ConfigCommand.setMinPINLength().withNewMinPINLength(options.valueOf(OPT_MIN_PIN_LENGTH)));
+        return Optional.empty();
     }
 
     // Domain of user@domain or a plain domain, as the register and authenticate actions parse it
