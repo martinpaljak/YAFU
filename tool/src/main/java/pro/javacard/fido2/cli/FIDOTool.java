@@ -35,7 +35,13 @@ import java.security.KeyPair;
 import java.security.PublicKey;
 import java.security.interfaces.ECPublicKey;
 import java.util.*;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static pro.javacard.fido2.common.CTAP2ProtocolHelpers.*;
 
@@ -168,8 +174,8 @@ public final class FIDOTool extends CommandLineInterface {
                 // -N only - list readers
                 if (options.has(OPT_NFC) && readerName.isEmpty() && readers.size() > 1) {
                     System.out.println("PC/SC readers:");
-                    for (String reader : readers) {
-                        System.out.printf("- %s%n", reader);
+                    for (int i = 0; i < readers.size(); i++) {
+                        System.out.printf("%d: %s%n", i + 1, readers.get(i));
                     }
                     return;
                 } else if (readers.size() == 1 && readerName.isEmpty() || (readerName.isPresent() && readerName.get().equals(readers.get(0)))) {
@@ -177,9 +183,8 @@ public final class FIDOTool extends CommandLineInterface {
                     chosenOne = readers.get(0);
                 } else if (readers.size() > 0 && readerName.isPresent()) {
                     String q = readerName.get().toLowerCase(Locale.ROOT);
-                    List<String> filtered = readers.stream().filter(r -> r.equalsIgnoreCase(q)).collect(Collectors.toList());
-                    if (filtered.size() != 1) // No uniq match, try "search"
-                        filtered = readers.stream().filter(r -> q.length() > 2 && r.toLowerCase().contains(q)).collect(Collectors.toList());
+                    // Listing number, exact name, then "search"
+                    List<String> filtered = DeviceSelection.resolve(readers, q, List.of(r -> r.equalsIgnoreCase(q), r -> q.length() > 2 && r.toLowerCase().contains(q)));
 
                     if (filtered.size() == 0)
                         throw new IllegalArgumentException("Reader not found: " + readerName.get() + " in " + readers);
@@ -203,48 +208,44 @@ public final class FIDOTool extends CommandLineInterface {
                 if (options.has(OPT_USB) && !options.hasArgument(OPT_USB)) {
                     // List HID devices
                     System.out.println("USB HID devices:");
-                    for (HidDevice device : devices) {
+                    for (int i = 0; i < devices.size(); i++) {
+                        HidDevice device = devices.get(i);
                         // List is filtered for valid devices, we can probe for more information
                         USBTransport probe = USBTransport.getInstance(device, handler);
-                        System.out.printf("- %s%s by %s%n", Platform.isLinux() ? device.getPath() + " " : "", probe.getMetadata(), device.getManufacturer());
+                        System.out.printf("%d: %s %s by %s%n", i + 1, device.getPath(), probe.getMetadata(), device.getManufacturer());
                     }
                     chosenOne = null; // compiler sugar
                     exitWith(0);
                 } else if (devices.size() == 1 && hidName.isEmpty()) {
                     // DWIM: Just one device in device list - use it
                     chosenOne = devices.get(0);
-                } else if (hidName.isPresent()) {
-                    String parameter = hidName.get();
-                    String q = parameter.toLowerCase(Locale.ROOT);
-                    List<HidDevice> filtered = devices.stream().filter(device -> {
-                        if (device.getPath().equalsIgnoreCase(q)) {
-                            return true;
-                        } else if (device.getProduct() != null && device.getProduct().equalsIgnoreCase(q)) {
-                            return true;
-                        } else if (String.format("%04x:%04x", device.getVendorId(), device.getProductId()).equalsIgnoreCase(q)) {
-                            return true;
-                        } else if (String.format("0x%04x:0x%04x", device.getVendorId(), device.getProductId()).equalsIgnoreCase(q)) {
-                            return true;
-                        } else
-                            return false;
-                    }).collect(Collectors.toList());
-                    // Look for partial match in name
-                    if (filtered.size() == 0) {
-                        filtered = devices.stream().filter(device -> {
-                            if (device.getProduct() != null && device.getProduct().toLowerCase(Locale.ROOT).contains(q.toLowerCase(Locale.ROOT))) {
+                } else if (hidName.isPresent() || devices.size() > 1) {
+                    List<HidDevice> filtered = hidName.map(parameter -> {
+                        String q = parameter.toLowerCase(Locale.ROOT);
+                        Predicate<HidDevice> exact = device -> {
+                            if (device.getPath().equalsIgnoreCase(q)) {
+                                return true;
+                            } else if (device.getProduct() != null && device.getProduct().equalsIgnoreCase(q)) {
+                                return true;
+                            } else if (String.format("%04x:%04x", device.getVendorId(), device.getProductId()).equalsIgnoreCase(q)) {
+                                return true;
+                            } else if (String.format("0x%04x:0x%04x", device.getVendorId(), device.getProductId()).equalsIgnoreCase(q)) {
                                 return true;
                             } else
                                 return false;
-                        }).collect(Collectors.toList());
-                    }
+                        };
+                        // Look for partial match in name
+                        Predicate<HidDevice> partial = device -> device.getProduct() != null && device.getProduct().toLowerCase(Locale.ROOT).contains(q);
+                        return DeviceSelection.resolve(devices, q, List.of(exact, partial));
+                    }).orElse(devices);
                     if (filtered.size() == 0) {
-                        throw new IllegalArgumentException("Device not found: " + parameter);
+                        throw new IllegalArgumentException("Device not found: " + hidName.get());
                     } else if (filtered.size() == 1) {
                         chosenOne = filtered.get(0);
                     } else
-                        throw new IllegalArgumentException("Device identifier not unique: " + parameter);
+                        chosenOne = touchPick(filtered).orElseThrow(() -> hidName.isPresent() ? new IllegalArgumentException("Device identifier not unique: " + hidName.get()) : needUSB());
                 } else {
-                    throw new IllegalArgumentException(String.format("Need a USB device %s! Use %s", Platform.isLinux() ? "path" : "name", OPT_USB));
+                    throw needUSB();
                 }
                 if (options.has(OPT_VERBOSE) && chosenOne != null) {
                     System.out.printf("# Using device: %s%n", chosenOne.getProduct());
@@ -566,6 +567,71 @@ public final class FIDOTool extends CommandLineInterface {
         byte[] resp = ctap2body(ctap2command(CTAP2Command.vendorCBOR, payload), transport);
         System.out.println("CBOR <<<\n" + CBORDiag.diag(resp));
         return cbor2object(CTAP2Command.vendorCBOR, resp);
+    }
+
+    static IllegalArgumentException needUSB() {
+        return new IllegalArgumentException(String.format("Need a USB device %s! Use %s", Platform.isLinux() ? "path" : "name", OPT_USB));
+    }
+
+    // Ask for a touch on all CBOR capable candidates at once; empty if none can take part
+    static Optional<HidDevice> touchPick(List<HidDevice> candidates) throws IOException, InterruptedException {
+        CallbackHandler quiet = callbacks -> {
+            // One message for all, instead of one "Touch" per device
+        };
+        var opened = new ArrayList<USBTransport>();
+        try {
+            for (HidDevice device : candidates) {
+                opened.add(USBTransport.getInstance(device, quiet));
+            }
+            List<Integer> able = IntStream.range(0, opened.size()).filter(i -> opened.get(i).getMetadata().getTransportVersions().contains(CTAPVersion.FIDO_2_0)).boxed().toList();
+            if (able.isEmpty())
+                return Optional.empty();
+
+            try {
+                handler.handle(new Callback[]{new TextOutputCallback(TextOutputCallback.INFORMATION, "Touch the device you want to use")});
+            } catch (UnsupportedCallbackException e) {
+                throw new IllegalStateException("Invalid codebase");
+            }
+
+            Integer winner = null;
+            try (var pool = Executors.newFixedThreadPool(able.size())) {
+                var done = new ExecutorCompletionService<DeviceSelection.Outcome>(pool);
+                var index = new HashMap<Future<DeviceSelection.Outcome>, Integer>();
+                for (int i : able) {
+                    var transport = opened.get(i);
+                    index.put(done.submit(() -> DeviceSelection.touch(transport)), i);
+                }
+                try {
+                    for (int n = 0; n < able.size() && winner == null; n++) {
+                        var f = done.take();
+                        try {
+                            if (f.get() == DeviceSelection.Outcome.TOUCHED)
+                                winner = index.get(f);
+                        } catch (ExecutionException e) {
+                            // This one failed, others may still be touched
+                        }
+                    }
+                } finally {
+                    // Release the rest; pool.close() then waits for their transactions to end
+                    for (int i : able) {
+                        if (!Objects.equals(i, winner)) {
+                            try {
+                                opened.get(i).cancel();
+                            } catch (IOException e) {
+                                // Device gone, its thread ends with an error
+                            }
+                        }
+                    }
+                }
+            }
+            if (winner == null)
+                throw new IllegalStateException("No device was touched");
+            return Optional.of(candidates.get(winner));
+        } finally {
+            for (USBTransport transport : opened) {
+                transport.close();
+            }
+        }
     }
 
     static String getPIN(OptionSet options) {

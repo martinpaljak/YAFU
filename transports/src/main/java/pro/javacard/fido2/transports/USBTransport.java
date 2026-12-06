@@ -21,6 +21,7 @@ import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -85,9 +86,10 @@ public class USBTransport implements CTAP2Transport {
         return false;
     }
 
+    // Sorted by path, so that listing numbers stay the same between runs
     public static List<HidDevice> list() {
         List<HidDevice> devices;
-        devices = getServices().getAttachedHidDevices().stream().filter(device -> (device.getUsagePage() & 0xFFFF) == 0xf1d0 && device.getUsage() == 0x01).collect(Collectors.toList());
+        devices = getServices().getAttachedHidDevices().stream().filter(device -> (device.getUsagePage() & 0xFFFF) == 0xf1d0 && device.getUsage() == 0x01).sorted(Comparator.comparing(HidDevice::getPath)).collect(Collectors.toList());
         return devices;
     }
 
@@ -131,14 +133,18 @@ public class USBTransport implements CTAP2Transport {
         return response;
     }
 
+    // Abort a pending transaction on our channel; may be called from another thread than the blocked transmit
+    public void cancel() throws IOException {
+        for (byte[] packet : toPackets(channelID, CTAP_CMD_CANCEL, new byte[0])) {
+            send(device, packet);
+        }
+    }
+
     @Override
     public void close() throws IOException {
         // Send cancel frame, ignoring errors
         try {
-            List<byte[]> packets = toPackets(channelID, CTAP_CMD_CANCEL, new byte[0]);
-            for (byte[] packet : packets) {
-                send(device, packet);
-            }
+            cancel();
         } catch (IOException e) {
             // Do nothing
         }
