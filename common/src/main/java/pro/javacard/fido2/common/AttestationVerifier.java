@@ -1,6 +1,6 @@
 package pro.javacard.fido2.common;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.ObjectNode;
 import org.bouncycastle.util.encoders.Hex;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +37,7 @@ public class AttestationVerifier {
 
     public static void dumpAttestation(MakeCredentialCommand command, ObjectNode registration) {
         try {
-            if (registration.get("fmt").asText().equals("fido-u2f")) {
+            if (registration.get("fmt").asString().equals("fido-u2f")) {
                 byte[] x509 = registration.get("attStmt").get("x5c").get(0).binaryValue();
                 CertificateFactory cf = CertificateFactory.getInstance("X509");
                 X509Certificate cert = (X509Certificate) cf.generateCertificate(new ByteArrayInputStream(x509));
@@ -45,7 +45,7 @@ public class AttestationVerifier {
                 byte[] signature = registration.get("attStmt").get("sig").binaryValue();
                 byte[] dtbs = attestation_dtbs(command, registration);
                 valid(signature, dtbs, cert);
-            } else if (registration.get("fmt").asText().equals("packed")) {
+            } else if (registration.get("fmt").asString().equals("packed")) {
                 if (registration.get("attStmt").has("x5c")) {
                     byte[] x509 = registration.get("attStmt").get("x5c").get(0).binaryValue();
                     CertificateFactory cf = CertificateFactory.getInstance("X509");
@@ -70,7 +70,7 @@ public class AttestationVerifier {
 
     static byte[] attestation_dtbs(MakeCredentialCommand command, ObjectNode registration) {
         try {
-            if (registration.get("fmt").asText().equals("fido-u2f")) {
+            if (registration.get("fmt").asString().equals("fido-u2f")) {
                 AuthenticatorData authenticatorData = AuthenticatorData.fromBytes(registration.get("authData").binaryValue());
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 bos.write(0x00); // fixed
@@ -79,13 +79,13 @@ public class AttestationVerifier {
                 bos.write(authenticatorData.getAttestation().getCredentialID());
                 bos.write(P256.pubkey2uncompressed((ECPublicKey) authenticatorData.getAttestation().getPublicKey()));
                 return bos.toByteArray();
-            } else if (registration.get("fmt").asText().equals("packed")) {
+            } else if (registration.get("fmt").asString().equals("packed")) {
                 ByteArrayOutputStream bos = new ByteArrayOutputStream();
                 bos.write(registration.get("authData").binaryValue());
                 bos.write(command.clientDataHash);
                 return bos.toByteArray();
             } else {
-                throw new IllegalStateException("Unsupported attestation format: " + registration.get("fmt").asText());
+                throw new IllegalStateException("Unsupported attestation format: " + registration.get("fmt").asString());
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);

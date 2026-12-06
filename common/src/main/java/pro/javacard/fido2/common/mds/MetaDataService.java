@@ -1,8 +1,8 @@
 package pro.javacard.fido2.common.mds;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.bouncycastle.asn1.x500.style.BCStyle;
 import org.bouncycastle.asn1.x509.SubjectKeyIdentifier;
 import org.bouncycastle.cert.X509CertificateHolder;
@@ -36,15 +36,15 @@ public class MetaDataService {
             System.out.println(header);
             System.out.println(Hex.toHexString(signature));
 
-            payload.fieldNames().forEachRemaining(System.out::println);
+            payload.propertyNames().forEach(System.out::println);
             System.out.println("MDS #" + payload.get("no").asInt());
 
             HashMap<String, Set<String>> countries = new HashMap<>();
 
             for (JsonNode n : payload.get("entries")) {
-                String device = n.get("metadataStatement").get("description").asText();
+                String device = n.get("metadataStatement").get("description").asString();
                 System.out.println("Device: " + device);
-                //n.fieldNames().forEachRemaining(System.out::println);
+                //n.propertyNames().forEach(System.out::println);
                 if (device.equals("Touch ID, Face ID, or Passcode"))
                     System.out.println(n.get("metadataStatement").toPrettyString());
                 System.out.println(n.get("metadataStatement").get("attestationTypes").toPrettyString());
@@ -52,7 +52,7 @@ public class MetaDataService {
                     System.out.println("Keys: " + n.get("metadataStatement").get("attestationCertificateKeyIdentifiers").toPrettyString());
                 if (n.get("metadataStatement").has("attestationRootCertificates")) {
                     for (JsonNode c : n.get("metadataStatement").get("attestationRootCertificates")) {
-                        X509CertificateHolder holder = new X509CertificateHolder(Base64.getDecoder().decode(c.asText()));
+                        X509CertificateHolder holder = new X509CertificateHolder(Base64.getDecoder().decode(c.asString()));
                         SubjectKeyIdentifier ident = new JcaX509ExtensionUtils().createSubjectKeyIdentifier(holder.getSubjectPublicKeyInfo());
                         String id = Hex.toHexString(ident.getKeyIdentifier());
 

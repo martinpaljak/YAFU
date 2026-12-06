@@ -1,8 +1,7 @@
 package pro.javacard.fido2.common;
 
 import apdu4j.core.CommandAPDU;
-import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
-import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
+import tools.jackson.dataformat.cbor.CBORGenerator;
 import org.bouncycastle.asn1.ASN1InputStream;
 import org.bouncycastle.asn1.x509.Certificate;
 import org.bouncycastle.cert.X509CertificateHolder;
@@ -80,20 +79,20 @@ public class U2FRegister {
         logger.debug("Authenticator data: " + Hex.toHexString(authenticatorData.toByteArray()));
 
         ByteArrayOutputStream result = new ByteArrayOutputStream();
-        CBORGenerator generator = new CBORFactory().createGenerator(result);
-        generator.writeStartObject(3);
+        CBORGenerator generator = (CBORGenerator) CTAP2ProtocolHelpers.cborMapper.createGenerator(result);
+        generator.writeStartObject(null, 3);
 
-        generator.writeFieldId(1);
+        generator.writePropertyId(1);
         generator.writeString("fido-u2f");
 
-        generator.writeFieldId(2);
+        generator.writePropertyId(2);
         generator.writeBinary(authenticatorData.toByteArray());
 
-        generator.writeFieldId(3);
-        generator.writeStartObject(2);
-        generator.writeFieldName("sig");
+        generator.writePropertyId(3);
+        generator.writeStartObject(null, 2);
+        generator.writeName("sig");
         generator.writeBinary(signature);
-        generator.writeFieldName("x5c");
+        generator.writeName("x5c");
         generator.writeStartArray(null, 1);
         generator.writeBinary(cert);
         generator.writeEndArray();

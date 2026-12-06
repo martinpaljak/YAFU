@@ -1,7 +1,6 @@
 package pro.javacard.fido2.common;
 
-import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
-import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
+import tools.jackson.dataformat.cbor.CBORGenerator;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -87,88 +86,84 @@ public class CredentialManagementCommand {
         if (subCommand == -1)
             throw new IllegalArgumentException("subcommand not set!");
 
-        try {
-            ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-            try (CBORGenerator cborGenerator = new CBORFactory().createGenerator(byteArrayOutputStream)) {
-                int numItems = 1; // subcommand
-                if (pinProtocol != -1 || pinToken != null)
-                    numItems++;
-                if (pinAuth != null || pinToken != null)
-                    numItems++;
-                if (rpidHash != null || credentialId != null)
-                    numItems++;
+        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+        try (CBORGenerator cborGenerator = (CBORGenerator) CTAP2ProtocolHelpers.cborMapper.createGenerator(byteArrayOutputStream)) {
+            int numItems = 1; // subcommand
+            if (pinProtocol != -1 || pinToken != null)
+                numItems++;
+            if (pinAuth != null || pinToken != null)
+                numItems++;
+            if (rpidHash != null || credentialId != null)
+                numItems++;
 
-                cborGenerator.writeStartObject(numItems);
+            cborGenerator.writeStartObject(null, numItems);
 
-                cborGenerator.writeFieldId(0x01); // subcomm
-                cborGenerator.writeNumber(subCommand);
+            cborGenerator.writePropertyId(0x01); // subcomm
+            cborGenerator.writeNumber(subCommand);
 
-                if (rpidHash != null || credentialId != null) {
-                    cborGenerator.writeFieldId(0x02); // params
-                    cborGenerator.writeStartObject(1);
-                    if (rpidHash != null) {
-                        cborGenerator.writeFieldId(0x01); // params
-                        cborGenerator.writeBinary(rpidHash);
-                    } else if (credentialId != null) {
-                        cborGenerator.writeFieldId(0x02); // params
-                        cborGenerator.writeStartObject(2);
-                        cborGenerator.writeFieldName("type");
-                        cborGenerator.writeString("public-key");
-                        cborGenerator.writeFieldName("id");
-                        cborGenerator.writeBinary(credentialId);
-                        cborGenerator.writeEndObject();
-                    }
+            if (rpidHash != null || credentialId != null) {
+                cborGenerator.writePropertyId(0x02); // params
+                cborGenerator.writeStartObject(null, 1);
+                if (rpidHash != null) {
+                    cborGenerator.writePropertyId(0x01); // params
+                    cborGenerator.writeBinary(rpidHash);
+                } else if (credentialId != null) {
+                    cborGenerator.writePropertyId(0x02); // params
+                    cborGenerator.writeStartObject(null, 2);
+                    cborGenerator.writeName("type");
+                    cborGenerator.writeString("public-key");
+                    cborGenerator.writeName("id");
+                    cborGenerator.writeBinary(credentialId);
                     cborGenerator.writeEndObject();
                 }
-                if (pinProtocol != -1) {
-                    cborGenerator.writeFieldId(0x03); // pin protocol
-                    cborGenerator.writeNumber(1);
-                }
-                if (pinToken != null && pinAuth == null) {
-                    pinProtocol = 1; // FIXME - this is not really right
-                    switch (subCommand) {
-                        case 0x01:
-                            pinAuth = left16(hmac_sha256(pinToken, new byte[]{0x01}));
-                            break;
-                        case 0x02:
-                            pinAuth = left16(hmac_sha256(pinToken, new byte[]{0x02}));
-                            break;
-                        case 0x04:
-                            pinAuth = left16(hmac_sha256(pinToken, CryptoUtils.concatenate(new byte[]{0x04}, getAuthParameter())));
-                            break;
-                        case 0x06:
-                            pinAuth = left16(hmac_sha256(pinToken, CryptoUtils.concatenate(new byte[]{0x06}, getAuthParameter())));
-                            break;
-                        default:
-                            throw new IllegalArgumentException("Invalid subCommand for pinAuth: " + subCommand);
-                    }
-                }
-                if (pinAuth != null) {
-                    cborGenerator.writeFieldId(0x04);
-                    cborGenerator.writeBinary(pinAuth);
+                cborGenerator.writeEndObject();
+            }
+            if (pinProtocol != -1) {
+                cborGenerator.writePropertyId(0x03); // pin protocol
+                cborGenerator.writeNumber(1);
+            }
+            if (pinToken != null && pinAuth == null) {
+                pinProtocol = 1; // FIXME - this is not really right
+                switch (subCommand) {
+                    case 0x01:
+                        pinAuth = left16(hmac_sha256(pinToken, new byte[]{0x01}));
+                        break;
+                    case 0x02:
+                        pinAuth = left16(hmac_sha256(pinToken, new byte[]{0x02}));
+                        break;
+                    case 0x04:
+                        pinAuth = left16(hmac_sha256(pinToken, CryptoUtils.concatenate(new byte[]{0x04}, getAuthParameter())));
+                        break;
+                    case 0x06:
+                        pinAuth = left16(hmac_sha256(pinToken, CryptoUtils.concatenate(new byte[]{0x06}, getAuthParameter())));
+                        break;
+                    default:
+                        throw new IllegalArgumentException("Invalid subCommand for pinAuth: " + subCommand);
                 }
             }
-            return CTAP2ProtocolHelpers.ctap2command(CTAP2Enums.Command.authenticatorCredentialManagementPre, byteArrayOutputStream.toByteArray());
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            if (pinAuth != null) {
+                cborGenerator.writePropertyId(0x04);
+                cborGenerator.writeBinary(pinAuth);
+            }
         }
+        return CTAP2ProtocolHelpers.ctap2command(CTAP2Enums.Command.authenticatorCredentialManagementPre, byteArrayOutputStream.toByteArray());
     }
 
     public byte[] getAuthParameter() {
         ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-        try (CBORGenerator cborGenerator = new CBORFactory().createGenerator(byteArrayOutputStream)) {
-            cborGenerator.writeStartObject(1);
+        try (CBORGenerator cborGenerator = (CBORGenerator) CTAP2ProtocolHelpers.cborMapper.createGenerator(byteArrayOutputStream)) {
+            cborGenerator.writeStartObject(null, 1);
             switch (subCommand) {
                 case 0x04:
-                    cborGenerator.writeFieldId(0x01); // params
+                    cborGenerator.writePropertyId(0x01); // params
                     cborGenerator.writeBinary(rpidHash);
                     break;
                 case 0x06:
-                    cborGenerator.writeFieldId(0x02); // params
-                    cborGenerator.writeStartObject(2);
-                    cborGenerator.writeFieldName("type");
+                    cborGenerator.writePropertyId(0x02); // params
+                    cborGenerator.writeStartObject(null, 2);
+                    cborGenerator.writeName("type");
                     cborGenerator.writeString("public-key");
-                    cborGenerator.writeFieldName("id");
+                    cborGenerator.writeName("id");
                     cborGenerator.writeBinary(credentialId);
                     cborGenerator.writeEndObject();
                     break;
@@ -176,8 +171,6 @@ public class CredentialManagementCommand {
                     throw new IllegalStateException("auth parameter is only for subcommands 0x04 and 0x06");
             }
             cborGenerator.writeEndObject();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
         return byteArrayOutputStream.toByteArray();
     }

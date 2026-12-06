@@ -1,8 +1,7 @@
 package pro.javacard.fido2.common;
 
 import apdu4j.core.CommandAPDU;
-import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
-import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
+import tools.jackson.dataformat.cbor.CBORGenerator;
 import org.bouncycastle.util.encoders.Hex;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -74,21 +73,21 @@ public class U2FAuthenticate {
         logger.debug("Authenticator data: " + Hex.toHexString(authenticatorData.toByteArray()));
 
         ByteArrayOutputStream result = new ByteArrayOutputStream();
-        CBORGenerator generator = new CBORFactory().createGenerator(result);
-        generator.writeStartObject(3);
+        CBORGenerator generator = (CBORGenerator) CTAP2ProtocolHelpers.cborMapper.createGenerator(result);
+        generator.writeStartObject(null, 3);
 
-        generator.writeFieldId(1);
-        generator.writeStartObject(2);
-        generator.writeFieldName("type");
+        generator.writePropertyId(1);
+        generator.writeStartObject(null, 2);
+        generator.writeName("type");
         generator.writeString("public-key");
-        generator.writeFieldName("id");
+        generator.writeName("id");
         generator.writeBinary(command.allowList.get(0));
         generator.writeEndObject();
 
-        generator.writeFieldId(2);
+        generator.writePropertyId(2);
         generator.writeBinary(authenticatorData.toByteArray());
 
-        generator.writeFieldId(3);
+        generator.writePropertyId(3);
         generator.writeBinary(signature);
 
         generator.writeEndObject();

@@ -1,6 +1,6 @@
 package pro.javacard.fido2.common;
 
-import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
+import tools.jackson.dataformat.cbor.CBORGenerator;
 
 import java.io.IOException;
 import java.security.interfaces.ECPublicKey;
@@ -32,20 +32,20 @@ public abstract class CTAP2Extension {
 
         @Override
         void serializeGetAssertionCBOR(CBORGenerator generator) throws IOException {
-            generator.writeFieldName(getExtensionName());
-            generator.writeStartObject(3);
-            generator.writeFieldId(1);
+            generator.writeName(getExtensionName());
+            generator.writeStartObject(null, 3);
+            generator.writePropertyId(1);
             P256.pubkey2cbor(hostPublic, generator, COSEPublicKey.ECDH_ES_HKDF_256);
-            generator.writeFieldId(2);
+            generator.writePropertyId(2);
             generator.writeBinary(saltEnc);
-            generator.writeFieldId(3);
+            generator.writePropertyId(3);
             generator.writeBinary(saltAuth);
             generator.writeEndObject();
         }
 
         @Override
         void serializeMakeCredentialCBOR(CBORGenerator generator) throws IOException {
-            generator.writeFieldName(getExtensionName());
+            generator.writeName(getExtensionName());
             generator.writeBoolean(true);
         }
 
@@ -71,7 +71,7 @@ public abstract class CTAP2Extension {
 
         @Override
         void serializeMakeCredentialCBOR(CBORGenerator generator) throws IOException {
-            generator.writeFieldName(getExtensionName());
+            generator.writeName(getExtensionName());
             generator.writeNumber(protection);
         }
 

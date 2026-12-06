@@ -1,9 +1,8 @@
 package pro.javacard.fido2.common;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
-import com.fasterxml.jackson.dataformat.cbor.CBORParser;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JsonParser;
 import org.bouncycastle.util.encoders.Hex;
 
 import java.io.IOException;
@@ -19,14 +18,8 @@ public class COSEPublicKey {
 
     public static final int ECDH_ES_HKDF_256 = -25;
 
-    static final CBORFactory factory = new CBORFactory();
-
-    static {
-        factory.setCodec(CTAP2ProtocolHelpers.cborMapper);
-    }
-
     static COSEPublicKey fromBytes(byte[] cbor) throws IOException {
-        CBORParser parser = factory.createParser(cbor);
+        JsonParser parser = CTAP2ProtocolHelpers.cborMapper.createParser(cbor);
         ObjectNode parsed = parser.readValueAsTree();
         byte[] encoded = Arrays.copyOf(cbor, (int) parser.currentLocation().getByteOffset() - 1);
 

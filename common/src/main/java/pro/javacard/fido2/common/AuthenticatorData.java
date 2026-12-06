@@ -1,9 +1,9 @@
 package pro.javacard.fido2.common;
 
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.util.encoders.Hex;
 import org.slf4j.Logger;
@@ -127,7 +127,7 @@ public class AuthenticatorData {
         ObjectNode response = JsonNodeFactory.instance.objectNode();
         response.set("rpIdHash", JsonNodeFactory.instance.binaryNode(rpIdHash));
         ArrayNode fs = JsonNodeFactory.instance.arrayNode();
-        fs.addAll(flags.stream().map(Flag::name).map(TextNode::new).collect(Collectors.toList()));
+        fs.addAll(flags.stream().map(Flag::name).map(StringNode::new).collect(Collectors.toList()));
         response.set("flags", fs);
         response.put("counter", counter);
         if (flags.contains(Flag.AT))

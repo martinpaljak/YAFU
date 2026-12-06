@@ -1,7 +1,7 @@
 package pro.javacard.fido2.common;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.dataformat.cbor.CBORGenerator;
 import org.bouncycastle.asn1.x9.X9ECParameters;
 import org.bouncycastle.jce.ECNamedCurveTable;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
@@ -101,36 +101,30 @@ public class P256 {
     }
 
     static void pubkey2cbor(ECPublicKey pub, CBORGenerator container, int type) {
-        try {
-            container.writeStartObject(5);
+        container.writeStartObject(null, 5);
 
-            container.writeFieldId(1);
-            container.writeNumber(2);
+        container.writePropertyId(1);
+        container.writeNumber(2);
 
-            container.writeFieldId(3);
-            container.writeNumber(type);
+        container.writePropertyId(3);
+        container.writeNumber(type);
 
-            container.writeFieldId(-1);
-            container.writeNumber(1); // FIXME P256
+        container.writePropertyId(-1);
+        container.writeNumber(1); // FIXME P256
 
-            container.writeFieldId(-2);
-            container.writeBinary(CryptoUtils.leftpad(CryptoUtils.positive(pub.getW().getAffineX().toByteArray()), 32));
+        container.writePropertyId(-2);
+        container.writeBinary(CryptoUtils.leftpad(CryptoUtils.positive(pub.getW().getAffineX().toByteArray()), 32));
 
-            container.writeFieldId(-3);
-            container.writeBinary(CryptoUtils.leftpad(CryptoUtils.positive(pub.getW().getAffineY().toByteArray()), 32));
+        container.writePropertyId(-3);
+        container.writeBinary(CryptoUtils.leftpad(CryptoUtils.positive(pub.getW().getAffineY().toByteArray()), 32));
 
-            container.writeEndObject();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        container.writeEndObject();
     }
 
     public static byte[] pubkey2cbor(ECPublicKey pub) {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        try (CBORGenerator container = CryptoUtils.cbor.createGenerator(bos)) {
+        try (CBORGenerator container = (CBORGenerator) CTAP2ProtocolHelpers.cborMapper.createGenerator(bos)) {
             pubkey2cbor(pub, container, (byte) -7); // FIXME type implicit
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
         return bos.toByteArray();
     }

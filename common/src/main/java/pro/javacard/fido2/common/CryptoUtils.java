@@ -1,6 +1,6 @@
 package pro.javacard.fido2.common;
 
-import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
+import tools.jackson.dataformat.cbor.CBORFactory;
 import org.bouncycastle.asn1.*;
 import org.bouncycastle.util.encoders.Hex;
 

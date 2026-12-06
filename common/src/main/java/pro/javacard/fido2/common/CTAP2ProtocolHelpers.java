@@ -1,14 +1,15 @@
 package pro.javacard.fido2.common;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.ObjectWriter;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.TextNode;
-import com.fasterxml.jackson.dataformat.cbor.databind.CBORMapper;
+import tools.jackson.core.json.JsonWriteFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectWriter;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.node.StringNode;
+import tools.jackson.dataformat.cbor.CBORMapper;
 import org.bouncycastle.util.encoders.Base64;
 import org.bouncycastle.util.encoders.Hex;
 import org.slf4j.Logger;
@@ -32,17 +33,13 @@ public class CTAP2ProtocolHelpers {
     private static final Logger logger = LoggerFactory.getLogger(CTAP2ProtocolHelpers.class);
 
     public static final ObjectMapper cborMapper = new CBORMapper();
-    public static final ObjectMapper mapper = new ObjectMapper();
+    // We have numerics in visual
+    public static final ObjectMapper mapper = JsonMapper.builder().disable(JsonWriteFeature.QUOTE_PROPERTY_NAMES).build();
 
     private static PrintStream protocolDebug = null;
 
     public static void setProtocolDebug(OutputStream debug) {
         protocolDebug = new PrintStream(debug, true, StandardCharsets.UTF_8);
-    }
-
-    static {
-        // FIXME: QUOTE_FIELD_NAMES in com.fasterxml.jackson.core.JsonGenerator.Feature has been deprecated
-        mapper.configure(JsonGenerator.Feature.QUOTE_FIELD_NAMES, false); // We have numerics in visual
     }
 
     public static final ObjectWriter pretty = mapper.writerWithDefaultPrettyPrinter();
@@ -65,11 +62,11 @@ public class CTAP2ProtocolHelpers {
             return hexified;
         } else if (node.isObject()) {
             ObjectNode obj = (ObjectNode) node;
-            obj.fieldNames().forEachRemaining(fn -> obj.set(fn, hexify_(obj.get(fn))));
+            obj.propertyNames().forEach(fn -> obj.set(fn, hexify_(obj.get(fn))));
             return obj;
         } else if (node.isBinary()) {
-            byte[] bytes = Base64.decode(node.asText());
-            return new TextNode(bytes.length + " " + Hex.toHexString(bytes));
+            byte[] bytes = node.binaryValue();
+            return new StringNode(bytes.length + " " + Hex.toHexString(bytes));
         }
         return node;
     }
@@ -83,11 +80,7 @@ public class CTAP2ProtocolHelpers {
         CTAP2Enums.Error status = status(response);
         if (status != CTAP1_ERR_SUCCESS)
             throw new RuntimeException("Response is not success: " + status);
-        try {
-            return (ObjectNode) cborMapper.readTree(Arrays.copyOfRange(response, 1, response.length));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return (ObjectNode) cborMapper.readTree(Arrays.copyOfRange(response, 1, response.length));
     }
 
     public static byte[] ctap2command(CTAP2Enums.Command command, byte[] payload) {
@@ -95,11 +88,7 @@ public class CTAP2ProtocolHelpers {
     }
 
     public static byte[] ctap2command(CTAP2Enums.Command command, Map<Object, Object> payload) {
-        try {
-            return ctap2command(command, cborMapper.writeValueAsBytes(payload));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return ctap2command(command, cborMapper.writeValueAsBytes(payload));
     }
 
     public static <V extends Enum> ObjectNode printifyObject(Function<Byte, Optional<V>> table, ObjectNode obj) {
@@ -109,35 +98,31 @@ public class CTAP2ProtocolHelpers {
 
     public static <V extends Enum> ObjectNode translateKeys(Function<Byte, Optional<V>> table, ObjectNode obj) {
         ObjectNode fresh = JsonNodeFactory.instance.objectNode();
-        obj.fieldNames().forEachRemaining(fn -> {
+        obj.propertyNames().forEach(fn -> {
             fresh.set(table.apply(Byte.valueOf(fn)).map(V::name).orElse("UNKNOWN " + fn), obj.get(fn));
         });
         return fresh;
     }
 
     public static ObjectNode cbor2object(CTAP2Enums.Command command, byte[] cbor_response) {
-        try {
-            if (cbor_response.length > 1) {
-                ObjectNode cborRespopnse = (ObjectNode) cborMapper.readTree(cbor_response);
+        if (cbor_response.length > 1) {
+            ObjectNode cborRespopnse = (ObjectNode) cborMapper.readTree(cbor_response);
 
-                switch (command) {
-                    case authenticatorGetInfo:
-                        return translateKeys(CTAP2Enums.GetInfoResponseParameter::valueOf, cborRespopnse);
-                    case authenticatorMakeCredential:
-                        return translateKeys(CTAP2Enums.MakeCredentialResponseParameter::valueOf, cborRespopnse);
-                    case authenticatorGetAssertion:
-                        return translateKeys(CTAP2Enums.GetAssertionResponseParameter::valueOf, cborRespopnse);
-                    case authenticatorClientPIN:
-                        return translateKeys(CTAP2Enums.ClientPINResponseParameter::valueOf, cborRespopnse);
-                    case authenticatorCredentialManagementPre:
-                        return translateKeys(CTAP2Enums.CredentialManagementPreResponseParameter::valueOf, cborRespopnse);
-                    default:
-                        return cborRespopnse;
-                }
-            } else return JsonNodeFactory.instance.objectNode();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+            switch (command) {
+                case authenticatorGetInfo:
+                    return translateKeys(CTAP2Enums.GetInfoResponseParameter::valueOf, cborRespopnse);
+                case authenticatorMakeCredential:
+                    return translateKeys(CTAP2Enums.MakeCredentialResponseParameter::valueOf, cborRespopnse);
+                case authenticatorGetAssertion:
+                    return translateKeys(CTAP2Enums.GetAssertionResponseParameter::valueOf, cborRespopnse);
+                case authenticatorClientPIN:
+                    return translateKeys(CTAP2Enums.ClientPINResponseParameter::valueOf, cborRespopnse);
+                case authenticatorCredentialManagementPre:
+                    return translateKeys(CTAP2Enums.CredentialManagementPreResponseParameter::valueOf, cborRespopnse);
+                default:
+                    return cborRespopnse;
+            }
+        } else return JsonNodeFactory.instance.objectNode();
     }
 
     // Send a command and translate returned structure into string keys. Throws on all errors
@@ -241,7 +226,7 @@ public class CTAP2ProtocolHelpers {
         response = ctap2(cmd.build(), transport);
         int rp_count = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.totalRPs.name()).asInt();
         while (rp_count > 0) {
-            String rpId = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.rp.name()).get("id").asText();
+            String rpId = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.rp.name()).get("id").asString();
             byte[] hash = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.rpIDHash.name()).binaryValue();
             rpList.put(rpId, hash);
             rp_count--;
@@ -255,13 +240,13 @@ public class CTAP2ProtocolHelpers {
             response = ctap2(cmd.build(), transport);
             int cred_count = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.totalCredentials.name()).asInt();
             while (cred_count > 0) {
-                String userName = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.user.name()).get("name").asText();
+                String userName = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.user.name()).get("name").asString();
                 byte[] userId = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.user.name()).get("id").binaryValue();
                 byte[] credentialID = response.get(CTAP2Enums.CredentialManagementPreResponseParameter.credentialID.name()).get("id").binaryValue();
                 COSEPublicKey publicKey = COSEPublicKey.fromParsedNode(response.get(CTAP2Enums.CredentialManagementPreResponseParameter.publicKey.name()));
                 Map<String, Object> options = new HashMap<>();
                 if (response.has(CTAP2Enums.CredentialManagementPreResponseParameter.credProtect.name())) {
-                    options.put(CTAP2Enums.CredentialManagementPreResponseParameter.credProtect.name(), response.get(CTAP2Enums.CredentialManagementPreResponseParameter.credProtect.name()).booleanValue());
+                    options.put(CTAP2Enums.CredentialManagementPreResponseParameter.credProtect.name(), response.get(CTAP2Enums.CredentialManagementPreResponseParameter.credProtect.name()).asInt());
                 }
 
                 credentials.add(new FIDOCredential(userName, userId, rpListEntry.getKey(), rpListEntry.getValue(), credentialID, publicKey, options));

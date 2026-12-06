@@ -1,7 +1,6 @@
 package pro.javacard.fido2.common;
 
-import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
-import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
+import tools.jackson.dataformat.cbor.CBORGenerator;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -102,7 +101,7 @@ public class MakeCredentialCommand {
 
         ByteArrayOutputStream result = new ByteArrayOutputStream();
         try {
-            CBORGenerator generator = new CBORFactory().createGenerator(result);
+            CBORGenerator generator = (CBORGenerator) CTAP2ProtocolHelpers.cborMapper.createGenerator(result);
 
             int numElements = 4;
             if (options.size() > 0)
@@ -118,49 +117,49 @@ public class MakeCredentialCommand {
             if (enterpriseAttestation != -1)
                 numElements++;
 
-            generator.writeStartObject(numElements);
+            generator.writeStartObject(null, numElements);
 
-            generator.writeFieldId(MakeCredentialCommandParameter.clientDataHash.value());
+            generator.writePropertyId(MakeCredentialCommandParameter.clientDataHash.value());
             generator.writeBinary(clientDataHash);
 
-            generator.writeFieldId(MakeCredentialCommandParameter.rp.value());
-            generator.writeStartObject(2);
-            generator.writeFieldName("id");
+            generator.writePropertyId(MakeCredentialCommandParameter.rp.value());
+            generator.writeStartObject(null, 2);
+            generator.writeName("id");
             generator.writeString(origin);
-            generator.writeFieldName("name");
+            generator.writeName("name");
             generator.writeString(origin);
             generator.writeEndObject();
 
-            generator.writeFieldId(MakeCredentialCommandParameter.user.value());
-            generator.writeStartObject(userName == null ? 1 : 2);
-            generator.writeFieldName("id");
+            generator.writePropertyId(MakeCredentialCommandParameter.user.value());
+            generator.writeStartObject(null, userName == null ? 1 : 2);
+            generator.writeName("id");
             generator.writeBinary(userId);
             if (userName != null) {
-                generator.writeFieldName("name");
+                generator.writeName("name");
                 generator.writeString(userName);
             }
             generator.writeEndObject();
 
-            generator.writeFieldId(MakeCredentialCommandParameter.pubKeyCredParams.value());
+            generator.writePropertyId(MakeCredentialCommandParameter.pubKeyCredParams.value());
             generator.writeStartArray(null, algorithms.size());
             for (int alg : algorithms) {
-                generator.writeStartObject(2);
-                generator.writeFieldName("alg");
+                generator.writeStartObject(null, 2);
+                generator.writeName("alg");
                 generator.writeNumber(alg);
-                generator.writeFieldName("type");
+                generator.writeName("type");
                 generator.writeString("public-key");
                 generator.writeEndObject();
             }
             generator.writeEndArray();
 
             if (excludeList.size() > 0) {
-                generator.writeFieldId(MakeCredentialCommandParameter.excludeList.value());
+                generator.writePropertyId(MakeCredentialCommandParameter.excludeList.value());
                 generator.writeStartArray(null, excludeList.size());
                 for (byte[] credential : excludeList) {
-                    generator.writeStartObject(2);
-                    generator.writeFieldName("type");
+                    generator.writeStartObject(null, 2);
+                    generator.writeName("type");
                     generator.writeString("public-key");
-                    generator.writeFieldName("id");
+                    generator.writeName("id");
                     generator.writeBinary(credential);
                     generator.writeEndObject();
                 }
@@ -168,8 +167,8 @@ public class MakeCredentialCommand {
             }
 
             if (extensions.size() > 0) {
-                generator.writeFieldId(MakeCredentialCommandParameter.extensions.value());
-                generator.writeStartObject(extensions.size());
+                generator.writePropertyId(MakeCredentialCommandParameter.extensions.value());
+                generator.writeStartObject(null, extensions.size());
                 for (CTAP2Extension extension : extensions) {
                     extension.serializeMakeCredentialCBOR(generator);
                 }
@@ -177,25 +176,25 @@ public class MakeCredentialCommand {
             }
 
             if (options.size() > 0) {
-                generator.writeFieldId(MakeCredentialCommandParameter.options.value());
-                generator.writeStartObject(options.size());
+                generator.writePropertyId(MakeCredentialCommandParameter.options.value());
+                generator.writeStartObject(null, options.size());
                 for (Map.Entry<String, Boolean> entry : options.entrySet()) {
-                    generator.writeFieldName(entry.getKey());
+                    generator.writeName(entry.getKey());
                     generator.writeBoolean(entry.getValue());
                 }
                 generator.writeEndObject();
             }
 
             if (pinAuth != null) {
-                generator.writeFieldId(MakeCredentialCommandParameter.pinAuth.value());
+                generator.writePropertyId(MakeCredentialCommandParameter.pinAuth.value());
                 generator.writeBinary(pinAuth);
             }
             if (pinProtocol != -1) {
-                generator.writeFieldId(MakeCredentialCommandParameter.pinProtocol.value());
+                generator.writePropertyId(MakeCredentialCommandParameter.pinProtocol.value());
                 generator.writeNumber(pinProtocol);
             }
             if (enterpriseAttestation != -1) {
-                generator.writeFieldId(MakeCredentialCommandParameter.enterpriseAttestation.value());
+                generator.writePropertyId(MakeCredentialCommandParameter.enterpriseAttestation.value());
                 generator.writeNumber(enterpriseAttestation);
             }
             generator.writeEndObject();

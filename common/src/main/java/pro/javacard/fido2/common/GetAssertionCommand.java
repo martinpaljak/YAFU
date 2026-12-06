@@ -1,7 +1,6 @@
 package pro.javacard.fido2.common;
 
-import com.fasterxml.jackson.dataformat.cbor.CBORFactory;
-import com.fasterxml.jackson.dataformat.cbor.CBORGenerator;
+import tools.jackson.dataformat.cbor.CBORGenerator;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -71,8 +70,7 @@ public class GetAssertionCommand {
 
         ByteArrayOutputStream result = new ByteArrayOutputStream();
         try {
-            CBORGenerator generator = new CBORFactory().createGenerator(result);
-            generator.setCodec(CTAP2ProtocolHelpers.cborMapper);
+            CBORGenerator generator = (CBORGenerator) CTAP2ProtocolHelpers.cborMapper.createGenerator(result);
 
             int numElements = 2; // ipId, cdh
             if (allowList.size() > 0) numElements++;
@@ -80,22 +78,22 @@ public class GetAssertionCommand {
             if (pinProtocol != -1) numElements++;
             if (extensions.size() > 0) numElements++;
             if (options.size() > 0) numElements++;
-            generator.writeStartObject(numElements);
+            generator.writeStartObject(null, numElements);
 
-            generator.writeFieldId(CTAP2Enums.GetAssertionCommandParameter.rpId.value());
+            generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.rpId.value());
             generator.writeString(origin);
 
-            generator.writeFieldId(CTAP2Enums.GetAssertionCommandParameter.clientDataHash.value());
+            generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.clientDataHash.value());
             generator.writeBinary(clientDataHash);
 
             if (allowList.size() > 0) {
-                generator.writeFieldId(CTAP2Enums.GetAssertionCommandParameter.allowList.value());
+                generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.allowList.value());
                 generator.writeStartArray(null, allowList.size());
                 for (byte[] credential : allowList) {
-                    generator.writeStartObject(2);
-                    generator.writeFieldName("type");
+                    generator.writeStartObject(null, 2);
+                    generator.writeName("type");
                     generator.writeString("public-key");
-                    generator.writeFieldName("id");
+                    generator.writeName("id");
                     generator.writeBinary(credential);
                     generator.writeEndObject();
                 }
@@ -103,8 +101,8 @@ public class GetAssertionCommand {
             }
 
             if (extensions.size() > 0) {
-                generator.writeFieldId(CTAP2Enums.GetAssertionCommandParameter.extensions.value());
-                generator.writeStartObject(extensions.size());
+                generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.extensions.value());
+                generator.writeStartObject(null, extensions.size());
                 for (CTAP2Extension entry : extensions) {
                     entry.serializeGetAssertionCBOR(generator);
                 }
@@ -112,22 +110,22 @@ public class GetAssertionCommand {
             }
 
             if (options.size() > 0) {
-                generator.writeFieldId(CTAP2Enums.GetAssertionCommandParameter.options.value());
-                generator.writeStartObject(options.size());
+                generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.options.value());
+                generator.writeStartObject(null, options.size());
                 for (Map.Entry<String, Boolean> entry : options.entrySet()) {
-                    generator.writeFieldName(entry.getKey());
+                    generator.writeName(entry.getKey());
                     generator.writeBoolean(entry.getValue());
                 }
                 generator.writeEndObject();
             }
 
             if (pinAuth != null) {
-                generator.writeFieldId(CTAP2Enums.GetAssertionCommandParameter.pinAuth.value());
+                generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.pinAuth.value());
                 generator.writeBinary(pinAuth);
             }
 
             if (pinProtocol != -1) {
-                generator.writeFieldId(CTAP2Enums.GetAssertionCommandParameter.pinProtocol.value());
+                generator.writePropertyId(CTAP2Enums.GetAssertionCommandParameter.pinProtocol.value());
                 generator.writeNumber(pinProtocol);
             }
 

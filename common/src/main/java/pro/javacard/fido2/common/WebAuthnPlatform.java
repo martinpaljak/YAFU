@@ -1,7 +1,7 @@
 package pro.javacard.fido2.common;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -128,16 +128,12 @@ public class WebAuthnPlatform {
 
         @Override
         public String toString() {
-            try {
-                LinkedHashMap<String, Object> ordered = new LinkedHashMap<>();
-                ordered.put("type", type);
-                ordered.put("challenge", Base64.getUrlEncoder().withoutPadding().encode(challenge));
-                ordered.put("origin", origin);
-                ordered.put("crossOrigin", false);
-                return json.writeValueAsString(ordered);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
+            LinkedHashMap<String, Object> ordered = new LinkedHashMap<>();
+            ordered.put("type", type);
+            ordered.put("challenge", Base64.getUrlEncoder().withoutPadding().encode(challenge));
+            ordered.put("origin", origin);
+            ordered.put("crossOrigin", false);
+            return json.writeValueAsString(ordered);
         }
 
         public byte[] hash() {
