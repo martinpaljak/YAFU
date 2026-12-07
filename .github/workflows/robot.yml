@@ -29,7 +29,7 @@ jobs:
         run: ./mvnw -P exe -U -B -T1C verify
       - name: Deploy
         if: github.event_name != 'pull_request'
-        uses: martinpaljak/maven-ssh-deploy@v1
+        uses: martinpaljak/maven-ssh-deploy@v2
         with:
           user: mvn@mvn.javacard.pro
           key: ${{ secrets.SSH_KEY }}
