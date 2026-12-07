@@ -156,6 +156,7 @@
                                         <var>FIDO_EXE_WRAPPER=true</var>
                                     </vars>
                                     <jre>
+                                        <path>%JAVA_HOME%;%PATH%</path>
                                         <minVersion>21</minVersion>
                                     </jre>
                                     <versionInfo>
@@ -164,7 +165,7 @@
                                         </fileVersion>
                                         <txtFileVersion>${project.version}</txtFileVersion>
                                         <fileDescription>YAFU FIDO tool</fileDescription>
-                                        <copyright>(C) 2021 - 2024 Martin Paljak and contributors (LGPL+MIT)</copyright>
+                                        <copyright>(C) 2022 - 2026 Martin Paljak and contributors (AGPL-3.0-or-later)</copyright>
                                         <productVersion>
                                             ${windowsVersion.majorVersion}.${windowsVersion.minorVersion}.${windowsVersion.incrementalVersion}.${windowsVersion.buildNumber}
                                         </productVersion>
