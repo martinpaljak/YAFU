@@ -14,5 +14,10 @@ fast:
 	
 fetch:
 	./fetch.sh
+
+# SSH signatures of an attached security key against ssh-keygen and yausa (touch needed)
+parity:
+	./parity.sh
+
 reuse:
 	reuse --no-multiprocessing lint

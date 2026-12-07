@@ -243,31 +243,48 @@ public class CTAP2ProtocolHelpers {
 
         // Loop rp, getting credentials
         for (Map.Entry<String, byte[]> rpListEntry : rpList.entrySet()) {
-            cmd = CredentialManagementCommand.getCredentials(rpListEntry.getValue()).withCommand(command).withPinProtocol(pinProtocol.number()).withPinToken(pinToken);
-            response = ctap2(cmd.build(), transport);
-            int cred_count = response.get(CredentialManagementPreResponseParameter.totalCredentials.name()).asInt();
-            while (cred_count > 0) {
-                String userName = response.get(CredentialManagementPreResponseParameter.user.name()).get("name").asString();
-                byte[] userId = response.get(CredentialManagementPreResponseParameter.user.name()).get("id").binaryValue();
-                byte[] credentialID = response.get(CredentialManagementPreResponseParameter.credentialID.name()).get("id").binaryValue();
-                COSEPublicKey publicKey = COSEPublicKey.fromParsedNode(response.get(CredentialManagementPreResponseParameter.publicKey.name()));
-                Map<String, Object> options = new HashMap<>();
-                if (response.has(CredentialManagementPreResponseParameter.credProtect.name())) {
-                    options.put(CredentialManagementPreResponseParameter.credProtect.name(), response.get(CredentialManagementPreResponseParameter.credProtect.name()).asInt());
-                }
-
-                credentials.add(new FIDOCredential(userName, userId, rpListEntry.getKey(), rpListEntry.getValue(), credentialID, publicKey, options));
-
-                cred_count--;
-                if (cred_count > 0)
-                    response = ctap2(CredentialManagementCommand.getNextCredential().withCommand(command).build(), transport);
-            }
+            credentials.addAll(credentials(command, transport, pinProtocol, pinToken, rpListEntry.getKey(), rpListEntry.getValue()));
         }
         // list credentials
         if (inUse != credentials.size()) {
             logger.warn("Credential count mismatch, {} found, {} reported.", credentials.size(), inUse);
         }
         logger.info("Found {} credential(s), {} slots remaining", credentials.size(), maxAvail);
+        return credentials;
+    }
+
+    // Discoverable credentials of one RP, empty if it has none. Unlike the full listing, this
+    // also works with a PIN token that is bound to the RP ID.
+    public static List<FIDOCredential> listCredentials(CTAP2Transport transport, CTAP2Command command, PinUvAuth pinProtocol, byte[] pinToken, String rpId) throws IOException {
+        return credentials(command, transport, pinProtocol, pinToken, rpId, PINProtocols.sha256(rpId.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static List<FIDOCredential> credentials(CTAP2Command command, CTAP2Transport transport, PinUvAuth pinProtocol, byte[] pinToken, String rpId, byte[] rpIdHash) throws IOException {
+        List<FIDOCredential> credentials = new ArrayList<>();
+        byte[] cmd = CredentialManagementCommand.getCredentials(rpIdHash).withCommand(command).withPinProtocol(pinProtocol.number()).withPinToken(pinToken).build();
+        byte[] raw = ctap2raw(cmd, transport);
+        if (status(raw) == CTAP2Error.CTAP2_ERR_NO_CREDENTIALS)
+            return credentials;
+        if (status(raw) != CTAP1_ERR_SUCCESS)
+            throw new CTAPProtocolError("Command returned error: " + status(raw));
+        ObjectNode response = cbor2object(command, Arrays.copyOfRange(raw, 1, raw.length));
+        int cred_count = response.get(CredentialManagementPreResponseParameter.totalCredentials.name()).asInt();
+        while (cred_count > 0) {
+            String userName = response.get(CredentialManagementPreResponseParameter.user.name()).get("name").asString();
+            byte[] userId = response.get(CredentialManagementPreResponseParameter.user.name()).get("id").binaryValue();
+            byte[] credentialID = response.get(CredentialManagementPreResponseParameter.credentialID.name()).get("id").binaryValue();
+            COSEPublicKey publicKey = COSEPublicKey.fromParsedNode(response.get(CredentialManagementPreResponseParameter.publicKey.name()));
+            Map<String, Object> options = new HashMap<>();
+            if (response.has(CredentialManagementPreResponseParameter.credProtect.name())) {
+                options.put(CredentialManagementPreResponseParameter.credProtect.name(), response.get(CredentialManagementPreResponseParameter.credProtect.name()).asInt());
+            }
+
+            credentials.add(new FIDOCredential(userName, userId, rpId, rpIdHash, credentialID, publicKey, options));
+
+            cred_count--;
+            if (cred_count > 0)
+                response = ctap2(CredentialManagementCommand.getNextCredential().withCommand(command).build(), transport);
+        }
         return credentials;
     }
 }

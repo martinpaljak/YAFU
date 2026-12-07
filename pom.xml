@@ -202,6 +202,11 @@
                 <version>26.11.29-SNAPSHOT</version>
             </dependency>
             <dependency>
+                <groupId>pro.javacard</groupId>
+                <artifactId>ssh-core</artifactId>
+                <version>26.12.07-SNAPSHOT</version>
+            </dependency>
+            <dependency>
                 <groupId>tools.jackson.dataformat</groupId>
                 <artifactId>jackson-dataformat-cbor</artifactId>
                 <version>3.3.0</version>

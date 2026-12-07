@@ -44,6 +44,10 @@
             <artifactId>globalplatformpro</artifactId>
         </dependency>
         <dependency>
+            <groupId>pro.javacard</groupId>
+            <artifactId>ssh-core</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.testng</groupId>
             <artifactId>testng</artifactId>
             <scope>test</scope>

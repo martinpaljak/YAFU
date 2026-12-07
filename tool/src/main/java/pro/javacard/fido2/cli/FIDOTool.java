@@ -26,6 +26,8 @@ import pro.javacard.fido2.transports.ISO7816Transport;
 import pro.javacard.fido2.transports.NFCTransport;
 import pro.javacard.fido2.transports.TCPTransport;
 import pro.javacard.fido2.transports.USBTransport;
+import pro.javacard.ssh.SSHPublicKey;
+import pro.javacard.ssh.openssh.SecurityKeyFile;
 
 import javax.security.auth.callback.*;
 import java.io.IOException;
@@ -34,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.PublicKey;
@@ -123,6 +126,11 @@ public final class FIDOTool extends CommandLineInterface {
             setupLogging(options);
 
             handler = new CLICallbacks(); // contains logger
+
+            final Optional<SecurityKeyFile> sshKey = options.has(OPT_SSH_SIGN) && options.has(OPT_SSH_KEY)
+                    ? Optional.of(SecurityKeyFile.parse(Files.readString(options.valueOf(OPT_SSH_KEY))))
+                    : Optional.empty();
+            final boolean needsPIN = requiresPIN(options, sshKey);
 
 
             if (options.has(OPT_VERBOSE) || options.has(OPT_VERSION)) {
@@ -274,7 +282,7 @@ public final class FIDOTool extends CommandLineInterface {
 
                 TransportMetadata metadata = transport.getMetadata();
 
-                if (options.has(OPT_GET_INFO) || requiresPIN(options) || noAction(options)) {
+                if (options.has(OPT_GET_INFO) || needsPIN || noAction(options)) {
                     if (options.has(OPT_GET_INFO) || noAction(options)) {
                         //byte[] GET_VERSION = Hex.decode("00030000000000");
                         //byte[] response = transport.transmitCTAP1(GET_VERSION);
@@ -311,7 +319,7 @@ public final class FIDOTool extends CommandLineInterface {
 
                 // Deal with PIN.
                 if (info != null && info.option("clientPin").isPresent() && !useU2F(transport, options)) {
-                    if (options.has(OPT_PIN) || requiresPIN(options)) {
+                    if (options.has(OPT_PIN) || needsPIN) {
                         // Get key agreement key
                         ObjectNode response = ctap2(ClientPINCommand.getKeyAgreementV1().build(), transport);
                         deviceKey = P256.node2pubkey(response.get("keyAgreement"));
@@ -330,9 +338,9 @@ public final class FIDOTool extends CommandLineInterface {
                 }
 
                 // get PIN token
-                if (!useU2F(transport, options) && (requiresPIN(options) || options.has(OPT_PIN)) && (info != null && info.option("clientPin").orElse(false))) {
+                if (!useU2F(transport, options) && (needsPIN || options.has(OPT_PIN)) && (info != null && info.option("clientPin").orElse(false))) {
                     // Permissions with the device's protocol on 2.1 devices, legacy getPINToken on protocol 1 otherwise
-                    var scope = tokenScope(options);
+                    var scope = tokenScope(options, sshKey);
                     var modern = scope.permissions() == 0 ? Optional.<PinUvAuth>empty() : PinUvAuth.preferred(info);
                     if (modern.isPresent()) {
                         pinProtocol = modern.get();
@@ -474,6 +482,19 @@ public final class FIDOTool extends CommandLineInterface {
                         Files.writeString(keypath, Hex.toHexString(COSEPublicKey.pubkey2bytes(authenticatorData.getAttestation().getPublicKey())));
                     }
 
+                    if (options.has(OPT_SSH_KEY)) {
+                        SSHPublicKey key = SSHSigning.identity(authenticatorData.getAttestation().getPublicKey(), components[1]);
+                        int flags = SecurityKeyFile.PRESENCE_REQUIRED | (options.has(OPT_UV) ? SecurityKeyFile.VERIFICATION_REQUIRED : 0);
+                        SecurityKeyFile file = new SecurityKeyFile(key, (byte) flags, authenticatorData.getAttestation().getCredentialID(), options.valueOf(OPT_REGISTER));
+                        Path keypath = options.valueOf(OPT_SSH_KEY);
+                        Files.writeString(keypath, file.toArmored());
+                        if (keypath.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+                            // ssh refuses a key file that others can read
+                            Files.setPosixFilePermissions(keypath, PosixFilePermissions.fromString("rw-------"));
+                        }
+                        Files.writeString(keypath.resolveSibling(keypath.getFileName() + ".pub"), key.withComment(file.comment()).asString() + "\n");
+                    }
+
                     System.out.println("Authenticator data: \n" + pretty(authenticatorData.toJSON()));
                     // TODO: verify attestation
                     AttestationVerifier.dumpAttestation(makeCredentialCommand, resp);
@@ -484,6 +505,44 @@ public final class FIDOTool extends CommandLineInterface {
                     System.out.println("Credential ID: " + Hex.toHexString(authenticatorData.getAttestation().getCredentialID()));
                     System.out.println("Public key:    " + Hex.toHexString(COSEPublicKey.pubkey2bytes(authenticatorData.getAttestation().getPublicKey())));
 
+                } else if (options.has(OPT_SSH_SIGN)) {
+                    if (useU2F(transport, options)) {
+                        System.err.println("SSH signatures need a FIDO2 authenticator");
+                        exitWith(1);
+                    }
+                    final SSHPublicKey identity;
+                    final byte[] credential;
+                    if (sshKey.isPresent()) {
+                        identity = sshKey.get().key();
+                        credential = sshKey.get().handle();
+                    } else {
+                        String application = options.valueOf(OPT_SSH_APPLICATION);
+                        if (pinToken == null) {
+                            System.err.println("Finding a discoverable credential needs a PIN. Set one, or use " + OPT_SSH_KEY);
+                            exitWith(1);
+                        }
+                        List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(transport, CredentialManagementCommand.command(info), pinProtocol, pinToken, application);
+                        if (options.has(OPT_CREDENTIAL)) {
+                            byte[] wanted = fileOrHex(options.valueOf(OPT_CREDENTIAL));
+                            credentials = credentials.stream().filter(c -> Arrays.equals(c.getCredentialID(), wanted)).collect(Collectors.toList());
+                        }
+                        if (credentials.size() != 1) {
+                            System.err.println(credentials.isEmpty() ? "No discoverable credential for " + application : "More than one credential for " + application + ", choose with " + OPT_CREDENTIAL + ":");
+                            credentials.forEach(e -> System.err.printf("%s (%s)%n", e, Hex.toHexString(e.getCredentialID())));
+                            exitWith(1);
+                        }
+                        identity = SSHSigning.identity(credentials.get(0).getPublicKey().getPublicKey(), application);
+                        credential = credentials.get(0).getCredentialID();
+                    }
+                    Path message = options.valueOf(OPT_SSH_SIGN);
+                    Path sigpath = message.resolveSibling(message.getFileName() + ".sig");
+                    var authenticator = SSHSigning.authenticator(transport, identity, credential, pinProtocol, pinToken);
+                    try (var in = Files.newInputStream(message)) {
+                        var sig = SSHSigning.sign(identity, authenticator, optional(options, OPT_SSH_WEBAUTHN), options.valueOf(OPT_SSH_NAMESPACE), in);
+                        Files.writeString(sigpath, sig.toArmored());
+                    }
+                    System.out.println("Public key: " + identity.asString());
+                    System.out.println("Signature:  " + sigpath);
                 } else if (options.has(OPT_AUTHENTICATE)) {
                     GetAssertionCommand getAssertionCommand = new GetAssertionCommand();
 
@@ -674,11 +733,14 @@ public final class FIDOTool extends CommandLineInterface {
     record TokenScope(int permissions, String rpId) {
     }
 
-    static TokenScope tokenScope(OptionSet options) {
+    static TokenScope tokenScope(OptionSet options, Optional<SecurityKeyFile> sshKey) {
         if (options.has(OPT_REGISTER))
             return new TokenScope(ClientPINPermission.mc.v, domain(options.valueOf(OPT_REGISTER)));
         if (options.has(OPT_AUTHENTICATE))
             return new TokenScope(ClientPINPermission.ga.v, domain(options.valueOf(OPT_AUTHENTICATE)));
+        if (options.has(OPT_SSH_SIGN))
+            return sshKey.map(k -> new TokenScope(ClientPINPermission.ga.v, SSHSigning.application(k.key())))
+                    .orElseGet(() -> new TokenScope(ClientPINPermission.cm.v | ClientPINPermission.ga.v, options.valueOf(OPT_SSH_APPLICATION)));
         if (options.has(OPT_LIST_CREDENTIALS) || options.has(OPT_DELETE))
             return new TokenScope(ClientPINPermission.cm.v, null);
         if (configCommand(options).isPresent())

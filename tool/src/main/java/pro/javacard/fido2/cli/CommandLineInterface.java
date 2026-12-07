@@ -8,9 +8,12 @@ import com.sun.jna.Native;
 import com.sun.jna.Platform;
 import com.sun.jna.win32.StdCallLibrary;
 import joptsimple.*;
+import joptsimple.util.PathConverter;
 import pro.javacard.fido2.common.COSE;
+import pro.javacard.ssh.openssh.SecurityKeyFile;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -81,6 +84,13 @@ abstract class CommandLineInterface {
     protected static OptionSpec<Void> OPT_MLDSA44 = parser.acceptsAll(Arrays.asList("mldsa44"), "Use ML-DSA-44 keys");
     protected static OptionSpec<Void> OPT_MLDSA65 = parser.acceptsAll(Arrays.asList("mldsa65"), "Use ML-DSA-65 keys");
     protected static OptionSpec<Void> OPT_MLDSA87 = parser.acceptsAll(Arrays.asList("mldsa87"), "Use ML-DSA-87 keys");
+
+    // SSH signatures
+    protected static OptionSpec<Path> OPT_SSH_SIGN = parser.acceptsAll(Arrays.asList("ssh-sign"), "Make SSH signature").withRequiredArg().withValuesConvertedBy(new PathConverter()).describedAs("file");
+    protected static OptionSpec<Path> OPT_SSH_KEY = parser.acceptsAll(Arrays.asList("ssh-key"), "SSH key file").withRequiredArg().withValuesConvertedBy(new PathConverter()).describedAs("file");
+    protected static OptionSpec<String> OPT_SSH_APPLICATION = parser.acceptsAll(Arrays.asList("ssh-application"), "SSH application").withRequiredArg().describedAs("RP ID").defaultsTo(SSHSigning.APPLICATION);
+    protected static OptionSpec<String> OPT_SSH_NAMESPACE = parser.acceptsAll(Arrays.asList("ssh-namespace"), "SSH signature namespace").withRequiredArg().describedAs("namespace").defaultsTo(SSHSigning.NAMESPACE);
+    protected static OptionSpec<String> OPT_SSH_WEBAUTHN = parser.acceptsAll(Arrays.asList("ssh-webauthn"), "Use WebAuthn signature").withRequiredArg().describedAs("origin");
 
     // Credential algorithm, P-256 unless asked otherwise
     static COSE.Algorithm algorithm(OptionSet options) {
@@ -168,8 +178,18 @@ abstract class CommandLineInterface {
         ).anyMatch(options::has);
     }
 
+    // As above, with the key file --ssh-sign uses, if any
+    static boolean requiresPIN(OptionSet options, Optional<SecurityKeyFile> sshKey) {
+        return requiresPIN(options) || options.has(OPT_SSH_SIGN) && sshNeedsPIN(sshKey);
+    }
+
+    // A discoverable credential is found with the PIN. A key file says if the key wants it.
+    static boolean sshNeedsPIN(Optional<SecurityKeyFile> sshKey) {
+        return sshKey.map(SecurityKeyFile::verificationRequired).orElse(true);
+    }
+
     static boolean noAction(OptionSet options) {
-        return !(options.has(OPT_GET_INFO) || options.has(OPT_WINK) || options.has(OPT_RESET) || options.has(OPT_PIN) || requiresPIN(options));
+        return !(options.has(OPT_GET_INFO) || options.has(OPT_WINK) || options.has(OPT_RESET) || options.has(OPT_PIN) || options.has(OPT_SSH_SIGN) || requiresPIN(options));
     }
 
     // See https://stackoverflow.com/questions/18631597/java-on-windows-test-if-a-java-application-is-run-as-an-elevated-process-with
