@@ -66,6 +66,11 @@ public class CredentialManagementCommand {
         return new CredentialManagementCommand().withSubCommand(sub.v);
     }
 
+    // This is FIDO_2_1_PRE feature/implementation
+    public static boolean supported(AuthenticatorInfo info) {
+        return info.option("credentialMgmtPreview").isPresent() || info.has(CTAPVersion.FIDO_2_1_PRE);
+    }
+
     public static CredentialManagementCommand getCredsMetadata() {
         return of(CredentialManagementSubCommand.getCredsMetadata).withPinProtocol(PINProtocols.V1);
     }

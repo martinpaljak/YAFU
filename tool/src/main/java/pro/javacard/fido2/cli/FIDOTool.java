@@ -143,7 +143,7 @@ public final class FIDOTool extends CommandLineInterface {
             ECPublicKey deviceKey = null;
             byte[] sharedSecret = null;
             byte[] pinToken = null;
-            ObjectNode deviceInfo = null;
+            AuthenticatorInfo info = null;
 
             CTAP2Transport transport;
 
@@ -267,7 +267,6 @@ public final class FIDOTool extends CommandLineInterface {
 
                 TransportMetadata metadata = transport.getMetadata();
 
-                //  Both because we want to show remainingDiscoverableCredentials, re-using deviceInfo
                 if (options.has(OPT_GET_INFO) || requiresPIN(options)) {
                     if (options.has(OPT_GET_INFO) && metadata.getTransportVersions().contains(CTAPVersion.U2F_V2)) {
                         //byte[] GET_VERSION = Hex.decode("00030000000000");
@@ -282,22 +281,23 @@ public final class FIDOTool extends CommandLineInterface {
                 // Always fetch device info
                 if (metadata.getTransportVersions().contains(CTAPVersion.FIDO_2_0)) {
                     byte[] cmd = ctap2command(CTAP2Command.authenticatorGetInfo, new byte[0]);
-                    deviceInfo = ctap2(cmd, transport);
+                    ObjectNode response = ctap2(cmd, transport);
+                    info = AuthenticatorInfo.of(response);
                     // But only show it when explicitly asked
                     if (options.has(OPT_GET_INFO)) {
-                        System.out.println(pretty(hexify(deviceInfo)));
+                        System.out.println(pretty(hexify(response)));
                     }
                 }
 
                 // Deal with PIN.
-                if (deviceInfo != null && deviceInfo.get("options").has("clientPin") && !useU2F(transport, options)) {
+                if (info != null && info.option("clientPin").isPresent() && !useU2F(transport, options)) {
                     if (options.has(OPT_PIN) || requiresPIN(options)) {
                         // Get key agreement key
                         ObjectNode response = ctap2(ClientPINCommand.getKeyAgreementV1().build(), transport);
                         deviceKey = P256.node2pubkey(response.get("keyAgreement"));
                         sharedSecret = shared_secret(deviceKey, ephemeral);
                     }
-                    if (!deviceInfo.get("options").get("clientPin").asBoolean(true)) {
+                    if (!info.option("clientPin").get()) {
                         if (options.has(OPT_PIN)) {
                             ctap2(CTAP2Commands.make_setPIN(getPIN(options), deviceKey, P256.ephemeral()), transport);
                             System.out.println("PIN code set");
@@ -310,10 +310,14 @@ public final class FIDOTool extends CommandLineInterface {
                 }
 
                 // get PIN token
-                if (!useU2F(transport, options) && (requiresPIN(options) || options.has(OPT_PIN)) && (deviceInfo != null && deviceInfo.get("options").get("clientPin").asBoolean(false))) {
+                if (!useU2F(transport, options) && (requiresPIN(options) || options.has(OPT_PIN)) && (info != null && info.option("clientPin").orElse(false))) {
                     // get PIN token
                     ObjectNode token = ctap2(CTAP2Commands.make_getPinToken(getPIN(options), deviceKey, ephemeral), transport);
                     pinToken = PINProtocols.aes256_decrypt(sharedSecret, token.get("pinToken").binaryValue());
+                }
+
+                if ((options.has(OPT_LIST_CREDENTIALS) || options.has(OPT_DELETE)) && (info == null || !CredentialManagementCommand.supported(info))) {
+                    throw new CTAPProtocolError("No FIDO_2_1_PRE version and credentialMgmtPreview option!");
                 }
 
                 if (options.has(OPT_RESET)) {
@@ -326,7 +330,7 @@ public final class FIDOTool extends CommandLineInterface {
                 } else if (options.has(OPT_CHANGE_PIN)) {
                     ctap2(CTAP2Commands.make_changePIN(options.valueOf(OPT_PIN), options.valueOf(OPT_CHANGE_PIN), deviceKey, ephemeral), transport);
                 } else if (options.has(OPT_LIST_CREDENTIALS)) {
-                    List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(deviceInfo, transport, pinToken);
+                    List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(transport, pinToken);
                     OptionalInt maxnamelen = credentials.stream().mapToInt(e -> (e.getUsername() + "@" + e.getRpId()).length()).max();
                     if (maxnamelen.isPresent()) {
                         String format1 = String.format("%%-%ds%%s%%n", maxnamelen.getAsInt() + 3);
@@ -344,7 +348,7 @@ public final class FIDOTool extends CommandLineInterface {
                             String[] elements = param.split("@");
                             if (elements.length != 2)
                                 throw new IllegalArgumentException("Specify user@   domain");
-                            List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(deviceInfo, transport, pinToken);
+                            List<FIDOCredential> credentials = CTAP2ProtocolHelpers.listCredentials(transport, pinToken);
                             credentials = credentials.stream().filter(c -> Objects.equals(c.getRpId(), elements[1]) && c.getUsername().equals(elements[0])).collect(Collectors.toList());
                             if (credentials.size() == 0) {
                                 System.err.println("Credential not found: " + param);

@@ -119,8 +119,7 @@ public abstract class ISO7816Transport implements CTAP2Transport {
 
             // Check for FIDO2
             byte[] cmd = ctap2command(CTAP2Command.authenticatorGetInfo, new byte[0]);
-            ObjectNode deviceInfo = ctap2(cmd, this);
-            deviceInfo.get("versions").forEach(v -> versions.add(CTAPVersion.valueOf(v.asString())));
+            AuthenticatorInfo.of(ctap2(cmd, this)).versions().forEach(v -> versions.add(CTAPVersion.valueOf(v)));
             logger.info("Found device with support for {}", versions);
             return new DefaultTransportMetadata("1.0.0", getDeviceName(), versions);
         } catch (IOException e) {

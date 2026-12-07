@@ -218,12 +218,7 @@ public class CTAP2ProtocolHelpers {
     }
 
 
-    public static List<FIDOCredential> listCredentials(ObjectNode deviceInfo, CTAP2Transport transport, byte[] pinToken) throws IOException {
-        // This is FIDO_2_1_PRE feature/implementation
-        List<String> versions = Arrays.asList(mapper.treeToValue(deviceInfo.get("versions"), String[].class));
-        if (!deviceInfo.get("options").has("credentialMgmtPreview") && !versions.contains("FIDO_2_1_PRE")) {
-            throw new CTAPProtocolError("No FIDO_2_1_PRE version and credentialMgmtPreview option!");
-        }
+    public static List<FIDOCredential> listCredentials(CTAP2Transport transport, byte[] pinToken) throws IOException {
         CredentialManagementCommand cmd = CredentialManagementCommand.getCredsMetadata().withPinToken(pinToken);
         ObjectNode response = ctap2(cmd.build(), transport);
         int inUse = response.get("existingResidentCredentialsCount").asInt();
