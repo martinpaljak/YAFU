@@ -5,7 +5,7 @@
     <parent>
         <groupId>com.github.martinpaljak</groupId>
         <artifactId>fido2-toolbox</artifactId>
-        <version>24.11.25-SNAPSHOT</version>
+        <version>26.12.07-SNAPSHOT</version>
     </parent>
     <artifactId>yafu</artifactId>
     <name>FIDO2/CTAP2 tool "YAFU"</name>

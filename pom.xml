@@ -5,12 +5,12 @@
     <packaging>pom</packaging>
     <groupId>com.github.martinpaljak</groupId>
     <artifactId>fido2-toolbox</artifactId>
-    <version>24.11.25-SNAPSHOT</version>
+    <version>26.12.07-SNAPSHOT</version>
     <name>FIDO2/U2F/CTAP2 toolbox for Java/JavaCard</name>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <project.build.outputTimestamp>2025-10-19T10:45:58Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-06T23:55:44Z</project.build.outputTimestamp>
     </properties>
     <repositories>
         <repository>
